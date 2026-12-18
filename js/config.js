@@ -33,7 +33,8 @@ export const PHYS = {
 export const MAX_HP = 100;
 
 // ===== الأسلحة =====
-// burst: بتتفرتك أول ما تخبط | shatter: بتتكسر لو الخبطة قوية | icon: حجم الأيقونة
+// ammo: أقصى عدد (كل شخصية بتاخد عدد عشوائي من 0 للرقم ده) | burst: بتتفرتك أول ما تخبط
+// shatter: بتتكسر لو الخبطة قوية | icon: حجم الأيقونة
 export const WEAPONS = {
   slipper: {
     name: 'شبشب', r: 13, dmg: 15, rest: 0.55, fric: 0.85, speed: 1.0, spin: 18,
@@ -41,43 +42,43 @@ export const WEAPONS = {
   },
   egg: {
     name: 'بيضة', r: 11, dmg: 20, rest: 0.3, fric: 0.8, speed: 1.0, spin: 8,
-    ammo: 2, word: 'طرش!', wordColor: '#f4a300', burst: 'egg', icon: 2.8,
+    ammo: 3, word: 'طرش!', wordColor: '#f4a300', burst: 'egg', icon: 2.8,
   },
   waterBag: {
     name: 'كيس مية', r: 12, dmg: 18, rest: 0.2, fric: 0.7, speed: 1.0, spin: 4,
-    ammo: 2, word: 'شلبط!', wordColor: '#0096c7', burst: 'water', splash: { r: 75, dmg: 10 }, icon: 2.6,
+    ammo: 3, word: 'شلبط!', wordColor: '#0096c7', burst: 'water', splash: { r: 75, dmg: 10 }, icon: 2.6,
   },
   cup: {
     name: 'كوباية شاي', r: 9, dmg: 14, rest: 0.3, fric: 0.8, speed: 1.05, spin: 10,
-    ammo: 2, word: 'تشششش!', wordColor: '#a8541c', shatter: { min: 140, colors: ['#d8eef5', '#b5651d', '#ffffff'] }, icon: 3,
+    ammo: 3, word: 'تشششش!', wordColor: '#a8541c', shatter: { min: 140, colors: ['#d8eef5', '#b5651d', '#ffffff'] }, icon: 3,
   },
   ladle: {
     name: 'مغرفة', r: 11, dmg: 12, rest: 0.5, fric: 0.85, speed: 1.05, spin: 16,
-    ammo: 2, word: 'تِك!', wordColor: '#607d8b', icon: 1.9,
+    ammo: 3, word: 'تِك!', wordColor: '#607d8b', icon: 1.9,
   },
   brush: {
     name: 'فرشة', r: 11, dmg: 12, rest: 0.5, fric: 0.85, speed: 1.0, spin: 14,
-    ammo: 2, word: 'بوك!', wordColor: '#8d5524', icon: 2.1,
+    ammo: 3, word: 'بوك!', wordColor: '#8d5524', icon: 2.1,
   },
   pan: {
     name: 'طاسة', r: 14, dmg: 30, rest: 0.45, fric: 0.85, speed: 0.92, spin: 12,
-    ammo: 1, word: 'طننننن!', wordColor: '#455a64', clang: true, icon: 1.7,
+    ammo: 2, word: 'طننننن!', wordColor: '#455a64', clang: true, icon: 1.7,
   },
   vase: {
     name: 'فازة', r: 13, dmg: 25, rest: 0.3, fric: 0.8, speed: 0.95, spin: 6,
-    ammo: 1, word: 'كراش!', wordColor: '#2f6fb0', shatter: { min: 180, colors: ['#2f6fb0', '#f3efe6', '#e63946'], flowers: true }, icon: 2,
+    ammo: 2, word: 'كراش!', wordColor: '#2f6fb0', shatter: { min: 180, colors: ['#2f6fb0', '#f3efe6', '#e63946'], flowers: true }, icon: 2,
   },
   bucket: {
     name: 'جردل مية', r: 17, dmg: 25, splash: { r: 90, dmg: 12 }, rest: 0.35, fric: 0.8,
-    speed: 0.9, spin: 7, ammo: 1, word: 'شششش!', wordColor: '#0096c7', icon: 2.2,
+    speed: 0.9, spin: 7, ammo: 2, word: 'شششش!', wordColor: '#0096c7', icon: 2.2,
   },
   broom: {
     name: 'مقشة', r: 16, dmg: 22, rest: 0.4, fric: 0.8, speed: 0.9, spin: 7,
-    ammo: 1, word: 'هوووب!', wordColor: '#b8860b', icon: 1.15,
+    ammo: 2, word: 'هوووب!', wordColor: '#b8860b', icon: 1.15,
   },
   watermelon: {
     name: 'بطيخة', r: 20, dmg: 35, rest: 0.3, fric: 0.75, speed: 0.85, spin: 5,
-    ammo: 1, word: 'بووف!', wordColor: '#d62828', icon: 1.9,
+    ammo: 2, word: 'بووف!', wordColor: '#d62828', icon: 1.9,
   },
   toilet: {
     name: 'تواليت', r: 20, dmg: 45, rest: 0.25, fric: 0.75, speed: 0.78, spin: 4,

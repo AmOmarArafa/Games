@@ -188,8 +188,19 @@ export class Game {
         const def = CHAR_BY_ID[id] || CHARACTERS[0];
         const spot = order[i];
         const x = slotX(this.layout, team.side, spot.floor, spot.slot);
+        // عدد كل سلاح عشوائي (والشبشب مالوش آخر)، وعلى الأقل ٣ أسلحة مختلفة
         const ammo = {};
-        for (const [k, w] of Object.entries(WEAPONS)) ammo[k] = w.ammo;
+        const specials = [];
+        for (const [k, w] of Object.entries(WEAPONS)) {
+          if (w.ammo === Infinity) { ammo[k] = Infinity; continue; }
+          ammo[k] = Math.floor(rnd() * (w.ammo + 1));
+          specials.push(k);
+        }
+        let guard = 0;
+        while (specials.filter(k => ammo[k] > 0).length < 3 && guard++ < 50) {
+          const k = specials[Math.floor(rnd() * specials.length)];
+          if (ammo[k] === 0) ammo[k] = 1;
+        }
         this.chars.push({
           def, team: ti, side: team.side, facing: team.side === 'L' ? 1 : -1,
           floor: spot.floor, slot: spot.slot, x, tx: x, y: floorY(this.layout, team.side, spot.floor),

@@ -405,6 +405,7 @@ export function createUI(game) {
     if (!a) return;
     for (const w of WEAPON_ORDER) {
       const n = a.ammo[w];
+      if (!(n > 0)) continue; // السلاح اللي خلص بيتشال من الرف
       const b = document.createElement('button');
       b.className = 'wbtn' + (game.weapon === w ? ' active' : '');
       b.disabled = !(n > 0);
