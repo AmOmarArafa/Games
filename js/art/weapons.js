@@ -1,5 +1,5 @@
 // رسم الأسلحة 2D
-import { ellipse, circle, rr } from './util.js';
+import { ellipse, circle, rr, shade } from './util.js';
 
 // o: { lit, t, half: 'top'|'bottom' للبطيخة المكسورة, noWater }
 export function drawWeapon(ctx, type, x, y, rot = 0, scale = 1, o = {}) {
@@ -10,7 +10,7 @@ export function drawWeapon(ctx, type, x, y, rot = 0, scale = 1, o = {}) {
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   switch (type) {
-    case 'slipper': slipper(ctx); break;
+    case 'slipper': slipper(ctx, o.color); break;
     case 'egg': egg(ctx); break;
     case 'bucket': bucket(ctx, o); break;
     case 'watermelon': watermelon(ctx); break;
@@ -21,10 +21,11 @@ export function drawWeapon(ctx, type, x, y, rot = 0, scale = 1, o = {}) {
   ctx.restore();
 }
 
-function slipper(ctx) {
+function slipper(ctx, color = '#1e88e5') {
+  const dark = shade(color, -0.5);
   // نعل الشبشب
-  ctx.fillStyle = '#1e88e5';
-  ctx.strokeStyle = '#0b3d91';
+  ctx.fillStyle = color;
+  ctx.strokeStyle = dark;
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(-17, 0);
@@ -36,17 +37,17 @@ function slipper(ctx) {
   ctx.fill();
   ctx.stroke();
   // طبقة النعل الداخلية
-  ctx.fillStyle = '#64b5f6';
+  ctx.fillStyle = shade(color, 0.3);
   ellipse(ctx, 1, 0, 13, 4.6);
   ctx.fill();
   // السير
   ctx.fillStyle = '#f5f5f5';
-  ctx.strokeStyle = '#0b3d91';
+  ctx.strokeStyle = dark;
   ctx.lineWidth = 1.6;
   rr(ctx, 1, -9, 8, 18, 3);
   ctx.fill();
   ctx.stroke();
-  ctx.strokeStyle = 'rgba(11,61,145,0.35)';
+  ctx.strokeStyle = 'rgba(0,0,0,0.25)';
   ctx.beginPath();
   ctx.moveTo(5, -8); ctx.lineTo(5, 8);
   ctx.stroke();

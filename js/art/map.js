@@ -1,37 +1,99 @@
-// خريطة إسكندرية: سما، بحر، قلعة، كورنيش، عمارتين بالبلكونات، تاكسي
-import { WORLD, BUILD, slabTop, ROOF_Y } from '../config.js';
+// الخرايط: إسكندرية والقاهرة
+// كل ماتش العمارتين بيتعملوا بشكل مختلف شوية (البلكونات مش على خط واحد)
+import { WORLD, BUILD } from '../config.js';
 import { shade, rr, circle, ellipse, seeded } from './util.js';
 
 const G = WORLD.GROUND;
 const HORIZON = 590;
-const SEA_BOTTOM = 712;
+const WATER_BOTTOM = 712;
 const CORNICHE_BOTTOM = 738;
+const FH = BUILD.FH, SLAB = BUILD.SLAB, RAIL = BUILD.RAIL;
 
-const PAL = {
-  L: { wall: '#e8c07a', trim: '#f7e4b8', dark: '#b88a45', inside: '#7a5a3a', shutter: '#3f7d5a' },
-  R: { wall: '#e3a69c', trim: '#f8d9d2', dark: '#a8675f', inside: '#6e4743', shutter: '#2f6f8f' },
+// ===== الثيمات =====
+export const MAPS = {
+  alex: {
+    id: 'alex',
+    name: 'إسكندرية',
+    pal: {
+      L: { wall: '#e8c07a', trim: '#f7e4b8', dark: '#b88a45', inside: '#7a5a3a', shutter: '#3f7d5a' },
+      R: { wall: '#e3a69c', trim: '#f8d9d2', dark: '#a8675f', inside: '#6e4743', shutter: '#2f6f8f' },
+    },
+    signs: { L: { text: 'عصير قصب', color: '#b8322a' }, R: { text: 'فول وفلافل', color: '#1e6f5c' } },
+    awning: { L: '#d23c2f', R: '#1f7a6a' },
+    taxi: 'alex',
+  },
+  cairo: {
+    id: 'cairo',
+    name: 'القاهرة',
+    pal: {
+      L: { wall: '#d9c39c', trim: '#f2e5c9', dark: '#a28657', inside: '#665036', shutter: '#6b4426' },
+      R: { wall: '#c6b49c', trim: '#ede2cf', dark: '#8c7b63', inside: '#5a4b3c', shutter: '#2f5d50' },
+    },
+    signs: { L: { text: 'كشري', color: '#8a3b12' }, R: { text: 'فول وطعمية', color: '#255d2f' } },
+    awning: { L: '#2b6cb0', R: '#c0392b' },
+    taxi: 'cairo',
+  },
 };
 
-export function openingTop(k) {
-  return slabTop(k) - BUILD.FH + BUILD.SLAB;
+// ===== شكل العمارتين (إحداثيات العمارة الشمال، واليمين بتتعكس) =====
+function genSide(rnd) {
+  const gf = 110 + Math.round(rnd() * 30);            // الدور الأرضي
+  const F = 462 + Math.round((rnd() - 0.5) * 30);      // خط الواجهة
+  const rails = ['iron', 'bars', 'stone'];
+  const floors = [];
+  for (let k = 1; k <= BUILD.FLOORS; k++) {
+    const slabTop = G - gf - (k - 1) * FH;
+    const protrude = rnd() < 0.55 ? 12 + Math.round(rnd() * 48) : 0; // بلكونة طالعة لبرا
+    const edge = F + protrude;
+    const depth = 132 + Math.round(rnd() * 44);         // عرض البلكونة
+    floors.push({
+      k, slabTop, openTop: slabTop - FH + SLAB, edge, wall: edge - depth,
+      rail: rails[Math.floor(rnd() * rails.length)],
+      arch: rnd() < 0.6,
+      plant: rnd() < 0.7,
+    });
+  }
+  const W0 = Math.min(...floors.map(f => f.wall));
+  const roofY = floors[BUILD.FLOORS - 1].slabTop - FH;
+  return { gf, F, W0, floors, roofY, seed: Math.floor(rnd() * 1e6) };
+}
+
+export function makeLayout(mapId = 'alex', rnd = Math.random) {
+  const theme = MAPS[mapId] || MAPS.alex;
+  return { theme, sides: { L: genSide(rnd), R: genSide(rnd) } };
+}
+
+const toWorldX = (side, x) => (side === 'L' ? x : BUILD.MIRROR - x);
+
+// أماكن الوقوف في البلكونة
+export function slotX(layout, side, floor, slot) {
+  const f = layout.sides[side].floors[floor - 1];
+  const x = slot === 'front' ? f.edge - 32 : f.wall + 46;
+  return toWorldX(side, x);
+}
+export function floorY(layout, side, floor) {
+  return layout.sides[side].floors[floor - 1].slabTop;
 }
 
 // ===== التصادمات =====
-export function getColliders() {
+export function getColliders(layout) {
   const rects = [];
   for (const side of ['L', 'R']) {
+    const s = layout.sides[side];
     const A = (x, y, w, h, kind) => {
+      if (w <= 0 || h <= 0) return;
       const rx = side === 'L' ? x : BUILD.MIRROR - x - w;
       rects.push({ x: rx, y, w, h, side, kind });
     };
-    A(-800, ROOF_Y, BUILD.WALL + 800, G + 300 - ROOF_Y, 'wall');
-    A(-800, ROOF_Y - 20, BUILD.EDGE + 800 - 6, 20, 'roof');
-    A(BUILD.WALL, ROOF_Y, BUILD.EDGE - BUILD.WALL, BUILD.SLAB, 'slab');
-    for (let k = 1; k <= BUILD.FLOORS; k++) {
-      const st = slabTop(k);
-      const h = k === 1 ? G + 300 - st : BUILD.SLAB;
-      A(BUILD.WALL, st, BUILD.EDGE - BUILD.WALL, h, k === 1 ? 'ground' : 'slab');
-      A(BUILD.EDGE - 7, st - BUILD.RAIL, 7, BUILD.RAIL, 'rail');
+    A(-800, s.roofY, s.W0 + 800, G + 300 - s.roofY, 'wall');
+    A(-800, s.roofY - 20, s.F + 800 - 4, 20, 'roof');
+    const top = s.floors[BUILD.FLOORS - 1];
+    A(s.W0, s.roofY, s.F - s.W0, top.openTop - s.roofY, 'slab');
+    for (const f of s.floors) {
+      A(s.W0, f.openTop, f.wall - s.W0, f.slabTop - f.openTop, 'wall');
+      const h = f.k === 1 ? G + 300 - f.slabTop : SLAB;
+      A(s.W0, f.slabTop, Math.max(s.F, f.edge) - s.W0, h, f.k === 1 ? 'ground' : 'slab');
+      A(f.edge - 7, f.slabTop - RAIL, 7, RAIL, 'rail');
     }
   }
   // التاكسي
@@ -40,122 +102,165 @@ export function getColliders() {
   return rects;
 }
 
-// ===== الطبقة البعيدة (ثابتة) =====
-export function drawFar(ctx, vr) {
+// ===== الطبقة البعيدة =====
+export function drawFar(ctx, vr, layout) {
+  const id = layout.theme.id;
   const { x0, y0, x1, y1 } = vr;
+  const bottom = Math.max(y1, 900);
+
   // سما
   const sky = ctx.createLinearGradient(0, Math.min(y0, 0), 0, HORIZON);
-  sky.addColorStop(0, '#4eaef0');
-  sky.addColorStop(0.55, '#9fd5f6');
-  sky.addColorStop(1, '#ffe2b5');
+  if (id === 'cairo') {
+    sky.addColorStop(0, '#7fb6d9');
+    sky.addColorStop(0.55, '#c9dde3');
+    sky.addColorStop(1, '#f2d3a0');
+  } else {
+    sky.addColorStop(0, '#4eaef0');
+    sky.addColorStop(0.55, '#9fd5f6');
+    sky.addColorStop(1, '#ffe2b5');
+  }
   ctx.fillStyle = sky;
   ctx.fillRect(x0, y0, x1 - x0, HORIZON - y0 + 1);
 
   // شمس
-  const sun = ctx.createRadialGradient(1010, 470, 10, 1010, 470, 150);
+  const sx = id === 'cairo' ? 1045 : 1010, sy = id === 'cairo' ? 455 : 470;
+  const sun = ctx.createRadialGradient(sx, sy, 10, sx, sy, 160);
   sun.addColorStop(0, 'rgba(255,246,200,1)');
-  sun.addColorStop(0.25, 'rgba(255,230,160,0.8)');
+  sun.addColorStop(0.25, id === 'cairo' ? 'rgba(255,214,150,0.7)' : 'rgba(255,230,160,0.8)');
   sun.addColorStop(1, 'rgba(255,220,150,0)');
   ctx.fillStyle = sun;
-  ctx.fillRect(850, 320, 320, 270);
-  ctx.fillStyle = '#fff4cc';
-  circle(ctx, 1010, 470, 36);
+  ctx.fillRect(sx - 170, sy - 160, 340, HORIZON - sy + 160);
+  ctx.fillStyle = id === 'cairo' ? '#ffe9c2' : '#fff4cc';
+  circle(ctx, sx, sy, 34);
   ctx.fill();
 
-  // مدينة بعيدة على الأفق
-  const rnd = seeded(7);
-  ctx.fillStyle = 'rgba(120,150,180,0.45)';
-  for (let x = x0 - 40; x < x1 + 40; x += 22 + rnd() * 30) {
-    const h = 8 + rnd() * 26;
-    ctx.fillRect(x, HORIZON - h, 18 + rnd() * 20, h);
-  }
+  if (id === 'cairo') cairoSkyline(ctx, vr); else alexSkyline(ctx, vr);
 
-  // قلعة قايتباي (رسم كرتوني مبسّط)
-  drawFort(ctx, 640, HORIZON);
-
-  // البحر
-  const sea = ctx.createLinearGradient(0, HORIZON, 0, SEA_BOTTOM);
-  sea.addColorStop(0, '#47a9dc');
-  sea.addColorStop(1, '#1a6aa3');
-  ctx.fillStyle = sea;
-  ctx.fillRect(x0, HORIZON, x1 - x0, SEA_BOTTOM - HORIZON);
-  // انعكاس الشمس
-  ctx.fillStyle = 'rgba(255,240,190,0.35)';
+  // مية (بحر أو نيل)
+  const water = ctx.createLinearGradient(0, HORIZON, 0, WATER_BOTTOM);
+  if (id === 'cairo') { water.addColorStop(0, '#4f9aa3'); water.addColorStop(1, '#215f6b'); }
+  else { water.addColorStop(0, '#47a9dc'); water.addColorStop(1, '#1a6aa3'); }
+  ctx.fillStyle = water;
+  ctx.fillRect(x0, HORIZON, x1 - x0, WATER_BOTTOM - HORIZON);
+  ctx.fillStyle = 'rgba(255,240,190,0.32)';
   for (let i = 0; i < 9; i++) {
     const w = 60 - i * 5;
-    ctx.fillRect(1010 - w / 2 + (i % 2) * 6, HORIZON + 4 + i * 11, w, 3);
+    ctx.fillRect(sx - w / 2 + (i % 2) * 6, HORIZON + 4 + i * 11, w, 3);
+  }
+  if (id === 'cairo') {
+    // الضفة التانية للنيل
+    ctx.fillStyle = '#6f8f58';
+    ctx.fillRect(x0, HORIZON, x1 - x0, 7);
   }
 
   // الكورنيش
-  ctx.fillStyle = '#dccfb4';
-  ctx.fillRect(x0, SEA_BOTTOM, x1 - x0, CORNICHE_BOTTOM - SEA_BOTTOM);
-  ctx.fillStyle = '#efe6d2';
-  ctx.fillRect(x0, SEA_BOTTOM, x1 - x0, 5);
+  ctx.fillStyle = id === 'cairo' ? '#cbbd9f' : '#dccfb4';
+  ctx.fillRect(x0, WATER_BOTTOM, x1 - x0, CORNICHE_BOTTOM - WATER_BOTTOM);
+  ctx.fillStyle = id === 'cairo' ? '#e0d4b8' : '#efe6d2';
+  ctx.fillRect(x0, WATER_BOTTOM, x1 - x0, 5);
   ctx.strokeStyle = 'rgba(120,100,70,0.35)';
   ctx.lineWidth = 1.5;
   for (let x = Math.floor(x0 / 46) * 46; x < x1; x += 46) {
     ctx.beginPath();
-    ctx.moveTo(x, SEA_BOTTOM + 5); ctx.lineTo(x, CORNICHE_BOTTOM);
+    ctx.moveTo(x, WATER_BOTTOM + 5); ctx.lineTo(x, CORNICHE_BOTTOM);
     ctx.stroke();
   }
-  // عواميد نور الكورنيش
-  for (let x = 560; x < 1100; x += 135) {
-    ctx.strokeStyle = '#3a4250';
-    ctx.lineWidth = 3;
+  if (id === 'cairo') {
+    // سور حديد أخضر ونخل
+    ctx.strokeStyle = '#2f5d3a';
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(x, SEA_BOTTOM + 2); ctx.lineTo(x, SEA_BOTTOM - 46);
-    ctx.quadraticCurveTo(x, SEA_BOTTOM - 54, x + 9, SEA_BOTTOM - 52);
+    ctx.moveTo(x0, WATER_BOTTOM - 16); ctx.lineTo(x1, WATER_BOTTOM - 16);
     ctx.stroke();
-    ctx.fillStyle = '#fff3b0';
-    ellipse(ctx, x + 11, SEA_BOTTOM - 50, 5, 3);
-    ctx.fill();
+    for (let x = Math.floor(x0 / 14) * 14; x < x1; x += 14) {
+      ctx.beginPath();
+      ctx.moveTo(x, WATER_BOTTOM); ctx.lineTo(x, WATER_BOTTOM - 16);
+      ctx.stroke();
+    }
+    for (const px of [585, 700, 1020]) palm(ctx, px, WATER_BOTTOM + 2, px % 2 ? 1 : -1);
+  } else {
+    for (let x = 560; x < 1100; x += 135) lamp(ctx, x);
   }
 
   // الشارع
-  const road = ctx.createLinearGradient(0, CORNICHE_BOTTOM, 0, Math.max(y1, 900));
+  const road = ctx.createLinearGradient(0, CORNICHE_BOTTOM, 0, bottom);
   road.addColorStop(0, '#6a6f77');
   road.addColorStop(1, '#3f434a');
   ctx.fillStyle = road;
-  ctx.fillRect(x0, CORNICHE_BOTTOM, x1 - x0, Math.max(y1, 900) - CORNICHE_BOTTOM + 2);
-  ctx.fillStyle = 'rgba(255,255,255,0.8)';
-  for (let x = Math.floor(x0 / 90) * 90; x < x1; x += 90) {
-    ctx.fillRect(x, 784, 46, 4);
-  }
-  // رصيف أبيض وإسود
+  ctx.fillRect(x0, CORNICHE_BOTTOM, x1 - x0, bottom - CORNICHE_BOTTOM + 2);
+  ctx.fillStyle = 'rgba(255,255,255,0.78)';
+  for (let x = Math.floor(x0 / 90) * 90; x < x1; x += 90) ctx.fillRect(x, 784, 46, 4);
   for (let x = Math.floor(x0 / 40) * 40; x < x1; x += 40) {
     ctx.fillStyle = (Math.round(x / 40) % 2 === 0) ? '#f2f2f2' : '#222';
     ctx.fillRect(x, G - 2, 40, 12);
   }
   ctx.fillStyle = '#8a8478';
-  ctx.fillRect(x0, G + 10, x1 - x0, Math.max(y1, 900) - G);
+  ctx.fillRect(x0, G + 10, x1 - x0, bottom - G);
   ctx.strokeStyle = 'rgba(0,0,0,0.15)';
   ctx.lineWidth = 1;
   for (let x = Math.floor(x0 / 30) * 30; x < x1; x += 30) {
     ctx.beginPath();
-    ctx.moveTo(x, G + 10); ctx.lineTo(x - 12, Math.max(y1, 900));
+    ctx.moveTo(x, G + 10); ctx.lineTo(x - 12, bottom);
     ctx.stroke();
   }
 }
 
-function drawFort(ctx, cx, base) {
+function lamp(ctx, x) {
+  ctx.strokeStyle = '#3a4250';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(x, WATER_BOTTOM + 2); ctx.lineTo(x, WATER_BOTTOM - 46);
+  ctx.quadraticCurveTo(x, WATER_BOTTOM - 54, x + 9, WATER_BOTTOM - 52);
+  ctx.stroke();
+  ctx.fillStyle = '#fff3b0';
+  ellipse(ctx, x + 11, WATER_BOTTOM - 50, 5, 3);
+  ctx.fill();
+}
+
+function palm(ctx, x, base, dir) {
+  ctx.strokeStyle = '#7a5a36';
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(x, base);
+  ctx.quadraticCurveTo(x + dir * 8, base - 40, x + dir * 4, base - 78);
+  ctx.stroke();
+  ctx.fillStyle = '#3f7a3a';
+  const tx = x + dir * 4, ty = base - 80;
+  for (let i = 0; i < 6; i++) {
+    const a = -Math.PI / 2 + (i - 2.5) * 0.55;
+    ctx.save();
+    ctx.translate(tx, ty);
+    ctx.rotate(a);
+    ellipse(ctx, 18, 0, 20, 4.5);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+function alexSkyline(ctx, vr) {
+  const rnd = seeded(7);
+  ctx.fillStyle = 'rgba(120,150,180,0.45)';
+  for (let x = vr.x0 - 40; x < vr.x1 + 40; x += 22 + rnd() * 30) {
+    const h = 8 + rnd() * 26;
+    ctx.fillRect(x, HORIZON - h, 18 + rnd() * 20, h);
+  }
+  // قلعة قايتباي (رسم كرتوني مبسّط)
+  const cx = 640, base = HORIZON;
   const c = '#d9b98a', d = '#b8966a';
   ctx.fillStyle = '#8fb3a0';
   ctx.beginPath();
   ctx.moveTo(cx - 120, base);
   ctx.quadraticCurveTo(cx, base - 12, cx + 120, base);
   ctx.fill();
-  // السور
   ctx.fillStyle = c;
   ctx.fillRect(cx - 95, base - 26, 190, 22);
   for (let x = cx - 95; x < cx + 95; x += 10) ctx.fillRect(x, base - 31, 6, 6);
-  // أبراج السور
   for (const tx of [cx - 95, cx + 85]) {
     ctx.fillRect(tx - 4, base - 40, 18, 36);
     ctx.fillStyle = d;
     ctx.fillRect(tx - 6, base - 44, 22, 5);
     ctx.fillStyle = c;
   }
-  // البرج الرئيسي
   ctx.fillRect(cx - 34, base - 62, 68, 40);
   ctx.fillStyle = d;
   ctx.fillRect(cx - 38, base - 66, 76, 6);
@@ -165,50 +270,123 @@ function drawFort(ctx, cx, base) {
     ctx.fillStyle = d;
     ctx.fillRect(tx - 1, base - 80, 12, 3);
   }
-  // المئذنة
   ctx.fillStyle = c;
   ctx.fillRect(cx - 4, base - 92, 8, 30);
   ctx.beginPath();
   ctx.moveTo(cx - 5, base - 92); ctx.lineTo(cx, base - 104); ctx.lineTo(cx + 5, base - 92);
   ctx.fill();
-  // شبابيك
   ctx.fillStyle = 'rgba(80,60,40,0.5)';
   for (const wx of [-20, -6, 8]) ctx.fillRect(cx + wx, base - 52, 5, 9);
   ctx.fillRect(cx - 4, base - 18, 8, 14);
 }
 
-// ===== حاجات بتتحرك (سحاب، نوارس، موج، مركب) =====
+function cairoSkyline(ctx, vr) {
+  const rnd = seeded(19);
+  // عمارات بعيدة
+  ctx.fillStyle = 'rgba(130,140,150,0.5)';
+  for (let x = vr.x0 - 40; x < vr.x1 + 40; x += 18 + rnd() * 26) {
+    const h = 16 + rnd() * 44;
+    ctx.fillRect(x, HORIZON - h, 14 + rnd() * 22, h);
+  }
+  // أهرامات بعيدة جدًا
+  ctx.fillStyle = 'rgba(214,182,130,0.55)';
+  for (const [px, w, h] of [[860, 46, 30], [905, 34, 22]]) {
+    ctx.beginPath();
+    ctx.moveTo(px - w, HORIZON); ctx.lineTo(px, HORIZON - h); ctx.lineTo(px + w, HORIZON);
+    ctx.closePath();
+    ctx.fill();
+  }
+  // برج القاهرة (رسم مبسّط)
+  const tx = 655, base = HORIZON;
+  ctx.fillStyle = '#b9a98f';
+  ctx.beginPath();
+  ctx.moveTo(tx - 9, base); ctx.lineTo(tx - 6, base - 150); ctx.lineTo(tx + 6, base - 150); ctx.lineTo(tx + 9, base);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(90,75,55,0.45)';
+  ctx.lineWidth = 1;
+  for (let y = base - 145; y < base; y += 8) {
+    ctx.beginPath(); ctx.moveTo(tx - 8, y); ctx.lineTo(tx + 8, y + 4); ctx.stroke();
+  }
+  ctx.fillStyle = '#a89679';
+  ctx.beginPath();
+  ctx.moveTo(tx - 14, base - 150);
+  ctx.quadraticCurveTo(tx, base - 142, tx + 14, base - 150);
+  ctx.lineTo(tx + 9, base - 164);
+  ctx.lineTo(tx - 9, base - 164);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillRect(tx - 1.5, base - 190, 3, 28);
+  // جامع على تل (قباب ومآذن)
+  const mx = 990;
+  ctx.fillStyle = 'rgba(170,160,145,0.85)';
+  ctx.beginPath();
+  ctx.moveTo(mx - 110, base);
+  ctx.quadraticCurveTo(mx, base - 26, mx + 110, base);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(150,140,128,0.95)';
+  ctx.fillRect(mx - 34, base - 44, 68, 26);
+  ctx.beginPath(); ctx.arc(mx, base - 44, 22, Math.PI, 0); ctx.fill();
+  for (const dx of [-30, 30]) { ctx.beginPath(); ctx.arc(mx + dx, base - 44, 9, Math.PI, 0); ctx.fill(); }
+  for (const dx of [-46, 46]) {
+    ctx.fillRect(mx + dx - 2.5, base - 104, 5, 82);
+    ctx.beginPath();
+    ctx.moveTo(mx + dx - 3, base - 104); ctx.lineTo(mx + dx, base - 118); ctx.lineTo(mx + dx + 3, base - 104);
+    ctx.fill();
+  }
+}
+
+// ===== حاجات بتتحرك =====
 const CLOUDS = [
   { x: 120, y: 190, s: 1.1, v: 9 }, { x: 520, y: 260, s: 0.8, v: 12 },
   { x: 860, y: 175, s: 1.3, v: 7 }, { x: 1250, y: 240, s: 0.9, v: 10 },
   { x: 1500, y: 330, s: 0.7, v: 14 }, { x: 300, y: 380, s: 0.6, v: 16 },
 ];
 
-export function drawAnimated(ctx, vr, t) {
+export function drawAnimated(ctx, vr, t, layout) {
+  const cairo = layout.theme.id === 'cairo';
   const span = vr.x1 - vr.x0 + 400;
-  for (const c of CLOUDS) {
-    let x = ((c.x + t * c.v - vr.x0 + 200) % span + span) % span + vr.x0 - 200;
-    cloud(ctx, x, c.y, c.s);
-  }
+  CLOUDS.forEach((c, i) => {
+    if (cairo && i % 2) return;
+    const x = ((c.x + t * c.v - vr.x0 + 200) % span + span) % span + vr.x0 - 200;
+    cloud(ctx, x, c.y, c.s, cairo ? 0.7 : 0.92);
+  });
   // موج
   ctx.strokeStyle = 'rgba(255,255,255,0.55)';
   ctx.lineWidth = 2;
   const rnd = seeded(31);
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0; i < (cairo ? 16 : 26); i++) {
     const bx = 480 + rnd() * 640;
-    const by = HORIZON + 10 + rnd() * (SEA_BOTTOM - HORIZON - 20);
-    const off = Math.sin(t * 1.2 + i) * 6;
+    const by = HORIZON + 12 + rnd() * (WATER_BOTTOM - HORIZON - 22);
+    const off = Math.sin(t * (cairo ? 0.7 : 1.2) + i) * 6;
     const w = 8 + rnd() * 14;
-    ctx.globalAlpha = 0.4 + 0.4 * Math.sin(t * 2 + i * 1.7) ** 2;
+    ctx.globalAlpha = (cairo ? 0.25 : 0.4) + 0.4 * Math.sin(t * 2 + i * 1.7) ** 2;
     ctx.beginPath();
     ctx.moveTo(bx + off, by);
     ctx.quadraticCurveTo(bx + off + w / 2, by - 3, bx + off + w, by);
     ctx.stroke();
   }
   ctx.globalAlpha = 1;
-  // مركب صيد
+  // مركب
   const bx = 900 + Math.sin(t * 0.15) * 60;
   const by = 650 + Math.sin(t * 1.6) * 1.5;
+  if (cairo) felucca(ctx, bx, by); else fishingBoat(ctx, bx, by);
+  // طيور
+  ctx.strokeStyle = '#33373d';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 4; i++) {
+    const gx = 520 + ((t * (22 + i * 5) + i * 160) % 620);
+    const gy = 270 + i * 45 + Math.sin(t * 0.8 + i) * 18;
+    const flap = Math.sin(t * 7 + i * 2) * 5;
+    ctx.beginPath();
+    ctx.moveTo(gx - 9, gy - flap);
+    ctx.quadraticCurveTo(gx - 4, gy - 4 - flap * 0.3, gx, gy);
+    ctx.quadraticCurveTo(gx + 4, gy - 4 - flap * 0.3, gx + 9, gy - flap);
+    ctx.stroke();
+  }
+}
+
+function fishingBoat(ctx, bx, by) {
   ctx.fillStyle = '#c0392b';
   ctx.beginPath();
   ctx.moveTo(bx - 26, by); ctx.lineTo(bx + 26, by); ctx.lineTo(bx + 18, by + 9); ctx.lineTo(bx - 18, by + 9);
@@ -224,82 +402,105 @@ export function drawAnimated(ctx, vr, t) {
   ctx.moveTo(bx + 1, by - 32); ctx.lineTo(bx + 20, by - 4); ctx.lineTo(bx + 1, by - 4);
   ctx.closePath();
   ctx.fill();
-  // نوارس
-  ctx.strokeStyle = '#33373d';
-  ctx.lineWidth = 2;
-  for (let i = 0; i < 4; i++) {
-    const gx = 520 + ((t * (22 + i * 5) + i * 160) % 620);
-    const gy = 270 + i * 45 + Math.sin(t * 0.8 + i) * 18;
-    const flap = Math.sin(t * 7 + i * 2) * 5;
-    ctx.beginPath();
-    ctx.moveTo(gx - 9, gy - flap);
-    ctx.quadraticCurveTo(gx - 4, gy - 4 - flap * 0.3, gx, gy);
-    ctx.quadraticCurveTo(gx + 4, gy - 4 - flap * 0.3, gx + 9, gy - flap);
-    ctx.stroke();
-  }
 }
 
-function cloud(ctx, x, y, s) {
-  ctx.fillStyle = 'rgba(255,255,255,0.92)';
+function felucca(ctx, bx, by) {
+  ctx.fillStyle = '#7b4a26';
+  ctx.beginPath();
+  ctx.moveTo(bx - 28, by - 2); ctx.quadraticCurveTo(bx, by + 14, bx + 28, by - 2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#4e2f18';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(bx - 2, by); ctx.lineTo(bx + 2, by - 46); ctx.stroke();
+  ctx.fillStyle = '#fbf6ea';
+  ctx.beginPath();
+  ctx.moveTo(bx + 2, by - 46);
+  ctx.lineTo(bx + 30, by - 6);
+  ctx.lineTo(bx - 22, by - 6);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function cloud(ctx, x, y, s, a) {
+  ctx.fillStyle = `rgba(255,255,255,${a})`;
   for (const [dx, dy, r] of [[0, 0, 26], [28, -10, 30], [58, 0, 24], [30, 8, 24], [-22, 6, 18], [80, 8, 16]]) {
     circle(ctx, x + dx * s, y + dy * s, r * s);
     ctx.fill();
   }
 }
 
-// ===== العمارات (ثابتة) =====
-export function drawBuildings(ctx, vr) {
+// ===== العمارات =====
+export function drawBuildings(ctx, vr, layout) {
+  const th = layout.theme;
   for (const side of ['L', 'R']) {
     ctx.save();
     if (side === 'R') {
       ctx.translate(BUILD.MIRROR, 0);
       ctx.scale(-1, 1);
     }
-    building(ctx, side, PAL[side], side === 'L' ? 11 : 23);
+    building(ctx, layout.sides[side], th.pal[side], th.awning[side], th.id);
     ctx.restore();
   }
   // يافطات المحلات (من غير عكس)
-  shopSign(ctx, 215, 'عصير قصب', '#c0392b');
-  shopSign(ctx, BUILD.MIRROR - 215 - 270, 'فول وطعمية', '#1e6f5c');
-  drawTaxi(ctx);
+  for (const side of ['L', 'R']) {
+    const s = layout.sides[side];
+    const sign = th.signs[side];
+    const w = 250;
+    const lx = s.F - w - 20;
+    const x = side === 'L' ? lx : BUILD.MIRROR - lx - w;
+    shopSign(ctx, x, s.floors[0].slabTop + SLAB + 6, w, sign.text, sign.color);
+  }
+  drawTaxi(ctx, th.taxi);
 }
 
-function building(ctx, side, p, seed) {
-  const rnd = seeded(seed);
+function building(ctx, s, p, awningColor, mapId) {
+  const rnd = seeded(s.seed);
   const left = -800;
-  const W = BUILD.WALL, E = BUILD.EDGE;
+  const { F, W0, roofY } = s;
 
   // الكتلة
   ctx.fillStyle = p.wall;
-  ctx.fillRect(left, ROOF_Y, E - left, G + 300 - ROOF_Y);
-  // ضل خفيف ناحية الشارع
-  const sh = ctx.createLinearGradient(W - 80, 0, E, 0);
+  ctx.fillRect(left, roofY, F - left, G + 300 - roofY);
+  // ملمس خفيف
+  ctx.fillStyle = 'rgba(0,0,0,0.035)';
+  for (let i = 0; i < 90; i++) {
+    ctx.fillRect(left + rnd() * (F - left), roofY + rnd() * (G - roofY), 3 + rnd() * 10, 2);
+  }
+  const sh = ctx.createLinearGradient(F - 90, 0, F, 0);
   sh.addColorStop(0, 'rgba(0,0,0,0)');
   sh.addColorStop(1, 'rgba(0,0,0,0.08)');
   ctx.fillStyle = sh;
-  ctx.fillRect(W - 80, ROOF_Y, E - W + 80, G - ROOF_Y);
+  ctx.fillRect(F - 90, roofY, 90, G - roofY);
 
   // السطح
   ctx.fillStyle = p.trim;
-  ctx.fillRect(left, ROOF_Y - 20, E - left - 6, 20);
+  ctx.fillRect(left, roofY - 20, F - left - 4, 20);
   ctx.fillStyle = p.dark;
-  ctx.fillRect(left, ROOF_Y - 22, E - left - 6, 4);
-  ctx.fillRect(left, ROOF_Y - 2, E - left - 6, 4);
-  // خزان مية ودش
+  ctx.fillRect(left, roofY - 22, F - left - 4, 4);
+  ctx.fillRect(left, roofY - 2, F - left - 4, 4);
+  if (mapId === 'cairo') {
+    // زخارف السطح (عمارات وسط البلد)
+    ctx.fillStyle = p.trim;
+    for (let x = left + 20; x < F - 30; x += 60) {
+      rr(ctx, x, roofY - 30, 14, 12, 3);
+      ctx.fill();
+    }
+  }
   ctx.fillStyle = '#2d2d2d';
-  rr(ctx, 110, ROOF_Y - 70, 44, 50, 6);
+  rr(ctx, 110, roofY - 70, 44, 50, 6);
   ctx.fill();
   ctx.fillStyle = '#444';
-  ctx.fillRect(110, ROOF_Y - 58, 44, 4);
+  ctx.fillRect(110, roofY - 58, 44, 4);
   ctx.strokeStyle = '#777';
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.moveTo(262, ROOF_Y - 20); ctx.lineTo(262, ROOF_Y - 42);
+  ctx.moveTo(240, roofY - 20); ctx.lineTo(240, roofY - 42);
   ctx.stroke();
-  ctx.fillStyle = '#f1f1f1';
   ctx.save();
-  ctx.translate(262, ROOF_Y - 52);
+  ctx.translate(240, roofY - 52);
   ctx.rotate(-0.5);
+  ctx.fillStyle = '#f1f1f1';
   ellipse(ctx, 0, 0, 16, 9);
   ctx.fill();
   ctx.strokeStyle = '#bbb';
@@ -308,83 +509,105 @@ function building(ctx, side, p, seed) {
   ctx.restore();
 
   // كرانيش الأدوار
-  for (let k = 1; k <= BUILD.FLOORS + 1; k++) {
-    const y = k <= BUILD.FLOORS ? slabTop(k) : ROOF_Y;
+  const levels = [...s.floors.map(f => f.slabTop), roofY];
+  for (const y of levels) {
     ctx.fillStyle = p.trim;
-    ctx.fillRect(left, y, W - left, 7);
+    ctx.fillRect(left, y, F - left, 7);
     ctx.fillStyle = 'rgba(0,0,0,0.12)';
-    ctx.fillRect(left, y + 7, W - left, 3);
+    ctx.fillRect(left, y + 7, F - left, 3);
   }
 
   // شبابيك الواجهة
-  for (let k = 1; k <= BUILD.FLOORS; k++) {
-    const top = openingTop(k) + 16;
-    for (let cx = 290; cx > left; cx -= 112) {
-      windowUnit(ctx, cx, top, p, rnd);
-    }
+  for (const f of s.floors) {
+    const top = f.openTop + 16;
+    for (let cx = W0 - 78; cx > left; cx -= 112) windowUnit(ctx, cx, top, p, rnd, mapId);
   }
 
-  // البلكونات (من جوه)
-  for (let k = 1; k <= BUILD.FLOORS; k++) {
-    const top = openingTop(k), bot = slabTop(k);
-    // جوه البلكونة
+  // البلكونات
+  for (const f of s.floors) {
+    const top = f.openTop, bot = f.slabTop;
+    const Wl = f.wall, Fr = F;
+    const r = f.arch ? 18 : 4;
+    const path = () => {
+      ctx.beginPath();
+      ctx.moveTo(Wl, bot);
+      ctx.lineTo(Wl, top + r);
+      ctx.quadraticCurveTo(Wl, top, Wl + r, top);
+      ctx.lineTo(Fr - r, top);
+      ctx.quadraticCurveTo(Fr, top, Fr, top + r);
+      ctx.lineTo(Fr, bot);
+      ctx.closePath();
+    };
+    // جوه
     ctx.fillStyle = p.inside;
-    ctx.beginPath();
-    ctx.moveTo(W, bot);
-    ctx.lineTo(W, top + 18);
-    ctx.quadraticCurveTo(W, top, W + 18, top);
-    ctx.lineTo(E - 18, top);
-    ctx.quadraticCurveTo(E, top, E, top + 18);
-    ctx.lineTo(E, bot);
-    ctx.closePath();
+    path();
     ctx.fill();
-    // نور جوه
     const g = ctx.createLinearGradient(0, top, 0, bot);
     g.addColorStop(0, 'rgba(0,0,0,0.35)');
     g.addColorStop(0.4, 'rgba(255,220,170,0.08)');
     g.addColorStop(1, 'rgba(255,220,170,0.18)');
     ctx.fillStyle = g;
+    path();
     ctx.fill();
-    // باب البلكونة
+    // الباب
     ctx.fillStyle = '#6b3f22';
-    rr(ctx, W + 12, bot - 90, 46, 90, 4);
+    rr(ctx, Wl + 10, bot - 90, 46, 90, 4);
     ctx.fill();
     ctx.fillStyle = p.shutter;
-    ctx.fillRect(W + 15, bot - 86, 19, 84);
+    ctx.fillRect(Wl + 13, bot - 86, 19, 84);
     ctx.fillStyle = 'rgba(20,10,5,0.75)';
-    ctx.fillRect(W + 36, bot - 86, 19, 84);
+    ctx.fillRect(Wl + 34, bot - 86, 19, 84);
     ctx.strokeStyle = 'rgba(0,0,0,0.25)';
     ctx.lineWidth = 1;
     for (let y = bot - 82; y < bot - 4; y += 5) {
-      ctx.beginPath(); ctx.moveTo(W + 15, y); ctx.lineTo(W + 34, y); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(Wl + 13, y); ctx.lineTo(Wl + 32, y); ctx.stroke();
     }
     // زرعة
-    ctx.fillStyle = '#b5542d';
-    ctx.beginPath();
-    ctx.moveTo(W + 66, bot - 18); ctx.lineTo(W + 84, bot - 18); ctx.lineTo(W + 81, bot); ctx.lineTo(W + 69, bot);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#3c8d40';
-    for (const [dx, dy, r] of [[75, -26, 8], [68, -22, 6], [82, -22, 6], [75, -33, 5]]) {
-      circle(ctx, W + dx, bot + dy, r); ctx.fill();
+    if (f.plant && Wl + 88 < Fr - 6) {
+      const px = Wl + 74;
+      ctx.fillStyle = '#b5542d';
+      ctx.beginPath();
+      ctx.moveTo(px - 9, bot - 18); ctx.lineTo(px + 9, bot - 18); ctx.lineTo(px + 6, bot); ctx.lineTo(px - 6, bot);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#3c8d40';
+      for (const [dx, dy, rr2] of [[0, -26, 8], [-7, -22, 6], [7, -22, 6], [0, -33, 5]]) {
+        circle(ctx, px + dx, bot + dy, rr2); ctx.fill();
+      }
     }
-    // إطار الفتحة
+    // إطار
     ctx.strokeStyle = p.trim;
     ctx.lineWidth = 5;
     ctx.beginPath();
-    ctx.moveTo(W, bot);
-    ctx.lineTo(W, top + 18);
-    ctx.quadraticCurveTo(W, top, W + 18, top);
-    ctx.lineTo(E - 18, top);
-    ctx.quadraticCurveTo(E, top, E, top + 18);
-    ctx.lineTo(E, bot);
+    ctx.moveTo(Wl, bot);
+    ctx.lineTo(Wl, top + r);
+    ctx.quadraticCurveTo(Wl, top, Wl + r, top);
+    ctx.lineTo(Fr - r, top);
+    ctx.quadraticCurveTo(Fr, top, Fr, top + r);
     ctx.stroke();
+    // أرضية البلكونة اللي طالعة لبرا + كوابيل
+    if (f.edge > F) {
+      ctx.fillStyle = p.trim;
+      ctx.fillRect(F - 2, bot, f.edge - F + 2, SLAB);
+      ctx.fillStyle = 'rgba(0,0,0,0.18)';
+      ctx.fillRect(F - 2, bot + SLAB - 4, f.edge - F + 2, 4);
+      ctx.fillStyle = p.dark;
+      for (const bx of [F + 4, f.edge - 12]) {
+        if (bx < F) continue;
+        ctx.beginPath();
+        ctx.moveTo(bx, bot + SLAB);
+        ctx.lineTo(bx + 8, bot + SLAB);
+        ctx.lineTo(bx + 2, bot + SLAB + 16);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
   }
 
   // الدور الأرضي
-  const gTop = slabTop(1);
+  const gTop = s.floors[0].slabTop;
   ctx.fillStyle = shade(p.wall, -0.08);
-  ctx.fillRect(left, gTop + 7, E - left, G - gTop - 7);
+  ctx.fillRect(left, gTop + 7, F - left, G - gTop - 7);
   // مدخل العمارة
   ctx.fillStyle = '#5a3520';
   rr(ctx, 40, G - 92, 70, 92, 30);
@@ -396,29 +619,29 @@ function building(ctx, side, p, seed) {
   circle(ctx, 72, G - 42, 2.5); ctx.fill();
   circle(ctx, 79, G - 42, 2.5); ctx.fill();
   // المحل
+  const sx = F - 270;
   ctx.fillStyle = '#3a2a1e';
-  ctx.fillRect(215, G - 72, 270, 72);
+  ctx.fillRect(sx, G - 72, 262, 72);
   ctx.fillStyle = 'rgba(255,230,160,0.55)';
-  ctx.fillRect(225, G - 64, 120, 54);
-  // كبايات ورفوف
-  ctx.fillStyle = '#8bc34a';
+  ctx.fillRect(sx + 10, G - 64, 118, 54);
+  ctx.fillStyle = mapId === 'cairo' ? '#d9a44a' : '#8bc34a';
   for (let i = 0; i < 6; i++) {
-    rr(ctx, 233 + i * 18, G - 40, 10, 16, 2);
+    rr(ctx, sx + 18 + i * 18, G - 40, 10, 16, 2);
     ctx.fill();
   }
   ctx.fillStyle = '#6d4c41';
-  ctx.fillRect(225, G - 24, 120, 4);
-  // باب صاج نص مفتوح
+  ctx.fillRect(sx + 10, G - 24, 118, 4);
   ctx.fillStyle = '#9aa0a6';
-  ctx.fillRect(355, G - 72, 125, 40);
+  ctx.fillRect(sx + 138, G - 72, 118, 40);
   ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+  ctx.lineWidth = 1;
   for (let y = G - 70; y < G - 32; y += 5) {
-    ctx.beginPath(); ctx.moveTo(355, y); ctx.lineTo(480, y); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(sx + 138, y); ctx.lineTo(sx + 256, y); ctx.stroke();
   }
-  // تندة مقلمة
-  const aw = { x: 205, y: G - 92, w: 300, h: 24 };
+  // تندة
+  const aw = { x: sx - 10, y: G - 94, w: 290, h: 24 };
   for (let i = 0; i < 12; i++) {
-    ctx.fillStyle = i % 2 === 0 ? '#e63946' : '#fafafa';
+    ctx.fillStyle = i % 2 === 0 ? awningColor : '#fafafa';
     const x = aw.x + (i * aw.w) / 12;
     ctx.beginPath();
     ctx.moveTo(x, aw.y);
@@ -432,19 +655,25 @@ function building(ctx, side, p, seed) {
   ctx.fillRect(aw.x, aw.y + aw.h, aw.w + 3, 4);
 }
 
-function windowUnit(ctx, cx, top, p, rnd) {
+function windowUnit(ctx, cx, top, p, rnd, mapId) {
   const w = 54, h = 76;
   const x = cx - w / 2;
-  // إطار
   ctx.fillStyle = p.trim;
   ctx.fillRect(x - 6, top - 6, w + 12, h + 10);
-  // جوه
+  if (mapId === 'cairo') {
+    // تاج فوق الشباك
+    ctx.beginPath();
+    ctx.moveTo(x - 10, top - 6);
+    ctx.lineTo(cx, top - 18);
+    ctx.lineTo(x + w + 10, top - 6);
+    ctx.closePath();
+    ctx.fill();
+  }
   ctx.fillStyle = '#2a1f1a';
   ctx.fillRect(x, top, w, h);
   const state = rnd();
   ctx.fillStyle = p.shutter;
   if (state < 0.55) {
-    // شيش مقفول
     ctx.fillRect(x, top, w / 2 - 1, h);
     ctx.fillRect(x + w / 2 + 1, top, w / 2 - 1, h);
     ctx.strokeStyle = 'rgba(0,0,0,0.25)';
@@ -453,13 +682,11 @@ function windowUnit(ctx, cx, top, p, rnd) {
       ctx.beginPath(); ctx.moveTo(x + 2, y); ctx.lineTo(x + w - 2, y); ctx.stroke();
     }
   } else {
-    // شيش مفتوح + نور
     ctx.fillStyle = state > 0.8 ? 'rgba(255,214,140,0.7)' : 'rgba(255,214,140,0.25)';
     ctx.fillRect(x + 2, top + 2, w - 4, h - 4);
     ctx.fillStyle = p.shutter;
     ctx.fillRect(x - 12, top, 9, h);
     ctx.fillRect(x + w + 3, top, 9, h);
-    // ستارة
     ctx.fillStyle = 'rgba(255,255,255,0.55)';
     ctx.beginPath();
     ctx.moveTo(x + 2, top + 2);
@@ -468,12 +695,10 @@ function windowUnit(ctx, cx, top, p, rnd) {
     ctx.closePath();
     ctx.fill();
   }
-  // عتبة
   ctx.fillStyle = shade(p.trim, -0.05);
   ctx.fillRect(x - 9, top + h + 3, w + 18, 6);
   const r2 = rnd();
   if (r2 < 0.3) {
-    // تكييف
     ctx.fillStyle = '#d9d9d9';
     rr(ctx, x + w - 4, top + h + 12, 36, 22, 3);
     ctx.fill();
@@ -483,7 +708,6 @@ function windowUnit(ctx, cx, top, p, rnd) {
       ctx.beginPath(); ctx.moveTo(x + w, top + h + 17 + i * 4); ctx.lineTo(x + w + 28, top + h + 17 + i * 4); ctx.stroke();
     }
   } else if (r2 < 0.6) {
-    // حبل غسيل
     const ly = top + h + 14;
     ctx.strokeStyle = '#555';
     ctx.lineWidth = 1;
@@ -493,37 +717,40 @@ function windowUnit(ctx, cx, top, p, rnd) {
     const colors = ['#ef476f', '#ffd166', '#06d6a0', '#118ab2', '#ffffff', '#8d6e63'];
     for (let i = 0; i < 3; i++) {
       ctx.fillStyle = colors[Math.floor(rnd() * colors.length)];
-      const px = x - 4 + i * 22;
-      rr(ctx, px, ly + 1 + (i === 1 ? 2 : 0), 15, 16 + rnd() * 8, 2);
+      rr(ctx, x - 4 + i * 22, ly + 1 + (i === 1 ? 2 : 0), 15, 16 + rnd() * 8, 2);
       ctx.fill();
     }
   }
 }
 
-function shopSign(ctx, x, text, color) {
-  const y = slabTop(1) + 14, w = 270, h = 26;
+// يافطة مكتوبة بخط رقعة كأنها مرسومة بالإيد
+function shopSign(ctx, x, y, w, text, color) {
+  const h = 28;
+  ctx.save();
+  ctx.translate(x + w / 2, y + h / 2);
+  ctx.rotate(-0.012);
   ctx.fillStyle = color;
-  rr(ctx, x, y, w, h, 5);
-  ctx.fill();
-  ctx.strokeStyle = '#fff3';
+  ctx.fillRect(-w / 2, -h / 2, w, h);
+  ctx.strokeStyle = '#f6e7c6';
   ctx.lineWidth = 2;
-  ctx.stroke();
-  ctx.fillStyle = '#fff';
-  ctx.font = '20px Lalezar, "Cairo", Tahoma, sans-serif';
+  ctx.strokeRect(-w / 2 + 3, -h / 2 + 3, w - 6, h - 6);
+  ctx.fillStyle = '#fff6df';
+  ctx.font = 'bold 22px "Aref Ruqaa", "Rakkas", serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.direction = 'rtl';
-  ctx.fillText(text, x + w / 2, y + h / 2 + 2);
-  ctx.direction = 'ltr';
+  ctx.fillText(text, 0, 1);
+  ctx.restore();
 }
 
-function drawTaxi(ctx) {
+function drawTaxi(ctx, style) {
   const x = 745, y = 800;
+  const cairo = style === 'cairo';
+  const body = cairo ? '#f4f4f2' : '#f7c600';
   ctx.fillStyle = 'rgba(0,0,0,0.25)';
   ellipse(ctx, x + 65, G + 2, 72, 6);
   ctx.fill();
-  // الكابينة
-  ctx.fillStyle = '#f7c600';
+  ctx.fillStyle = body;
   ctx.beginPath();
   ctx.moveTo(x + 28, y + 2);
   ctx.lineTo(x + 42, y - 19);
@@ -540,26 +767,34 @@ function drawTaxi(ctx) {
   ctx.moveTo(x + 70, y); ctx.lineTo(x + 70, y - 15); ctx.lineTo(x + 89, y - 15); ctx.lineTo(x + 100, y);
   ctx.closePath();
   ctx.fill();
-  // يافطة تاكسي
   ctx.fillStyle = '#111';
   rr(ctx, x + 52, y - 29, 30, 10, 2);
   ctx.fill();
-  ctx.fillStyle = '#f7c600';
-  ctx.font = '8px Cairo, Tahoma, sans-serif';
+  ctx.fillStyle = cairo ? '#fff' : '#f7c600';
+  ctx.font = 'bold 8px "Marhey", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
+  ctx.direction = 'rtl';
   ctx.fillText('تاكسي', x + 67, y - 24);
-  // الجسم
-  ctx.fillStyle = '#f7c600';
+  ctx.fillStyle = body;
   rr(ctx, x, y, 130, 24, 8);
   ctx.fill();
-  ctx.fillStyle = '#1a1a1a';
-  ctx.fillRect(x + 2, y + 11, 126, 6);
+  if (cairo) {
+    // شريط شطرنج
+    for (let i = 0; i < 21; i++) {
+      for (let j = 0; j < 2; j++) {
+        ctx.fillStyle = (i + j) % 2 ? '#111' : '#f4f4f2';
+        ctx.fillRect(x + 3 + i * 6, y + 10 + j * 3.5, 6, 3.5);
+      }
+    }
+  } else {
+    ctx.fillStyle = '#1a1a1a';
+    ctx.fillRect(x + 2, y + 11, 126, 6);
+  }
   ctx.fillStyle = '#fff7c2';
   ctx.fillRect(x + 122, y + 4, 7, 5);
   ctx.fillStyle = '#e53935';
   ctx.fillRect(x + 1, y + 4, 5, 5);
-  // عجل
   for (const wx of [x + 27, x + 103]) {
     ctx.fillStyle = '#1b1b1b';
     circle(ctx, wx, y + 24, 11); ctx.fill();
@@ -569,41 +804,67 @@ function drawTaxi(ctx) {
 }
 
 // ===== الطبقة الأمامية: أسوار البلكونات =====
-export function drawForeground(ctx) {
+export function drawForeground(ctx, layout) {
   for (const side of ['L', 'R']) {
     ctx.save();
     if (side === 'R') {
       ctx.translate(BUILD.MIRROR, 0);
       ctx.scale(-1, 1);
     }
-    const p = PAL[side];
-    for (let k = 1; k <= BUILD.FLOORS; k++) {
-      const st = slabTop(k);
-      railing(ctx, BUILD.WALL + 2, BUILD.EDGE - 2, st);
-      // حافة الأرضية
+    const p = layout.theme.pal[side];
+    for (const f of layout.sides[side].floors) {
+      railing(ctx, f.wall + 2, f.edge - 2, f.slabTop, f.rail, p);
       ctx.fillStyle = p.trim;
-      ctx.fillRect(BUILD.WALL - 8, st, BUILD.EDGE - BUILD.WALL + 14, 9);
+      ctx.fillRect(f.wall - 8, f.slabTop, f.edge - f.wall + 14, 9);
       ctx.fillStyle = 'rgba(0,0,0,0.18)';
-      ctx.fillRect(BUILD.WALL - 8, st + 9, BUILD.EDGE - BUILD.WALL + 14, 3);
+      ctx.fillRect(f.wall - 8, f.slabTop + 9, f.edge - f.wall + 14, 3);
     }
     ctx.restore();
   }
 }
 
-function railing(ctx, x0, x1, st) {
-  const top = st - BUILD.RAIL;
+function railing(ctx, x0, x1, st, style, p) {
+  const top = st - RAIL;
+  if (style === 'stone') {
+    // درابزين حجر
+    ctx.fillStyle = p.trim;
+    ctx.strokeStyle = shade(p.trim, -0.35);
+    ctx.lineWidth = 1.2;
+    ctx.fillRect(x0, top, x1 - x0, 7);
+    ctx.strokeRect(x0, top, x1 - x0, 7);
+    for (let x = x0 + 6; x < x1 - 4; x += 13) {
+      ctx.beginPath();
+      ctx.moveTo(x - 3, top + 7);
+      ctx.quadraticCurveTo(x - 6, top + 20, x - 3, st - 4);
+      ctx.lineTo(x + 3, st - 4);
+      ctx.quadraticCurveTo(x + 6, top + 20, x + 3, top + 7);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.fillRect(x0, st - 5, x1 - x0, 5);
+    return;
+  }
   ctx.fillStyle = '#262626';
   ctx.strokeStyle = '#262626';
   ctx.fillRect(x0, top, x1 - x0, 5);
   ctx.fillRect(x0, st - 6, x1 - x0, 3);
-  ctx.lineWidth = 2.2;
-  for (let x = x0 + 4; x < x1; x += 10) {
-    ctx.beginPath(); ctx.moveTo(x, top + 4); ctx.lineTo(x, st); ctx.stroke();
-  }
-  ctx.lineWidth = 1.6;
-  for (let x = x0 + 9; x < x1 - 4; x += 20) {
-    circle(ctx, x, top + 16, 4); ctx.stroke();
-    circle(ctx, x, top + 26, 4); ctx.stroke();
+  if (style === 'bars') {
+    ctx.lineWidth = 2.6;
+    for (let x = x0 + 5; x < x1; x += 8) {
+      ctx.beginPath(); ctx.moveTo(x, top + 4); ctx.lineTo(x, st); ctx.stroke();
+    }
+    ctx.fillRect(x0, top + 18, x1 - x0, 2);
+  } else {
+    ctx.lineWidth = 2.2;
+    for (let x = x0 + 4; x < x1; x += 10) {
+      ctx.beginPath(); ctx.moveTo(x, top + 4); ctx.lineTo(x, st); ctx.stroke();
+    }
+    ctx.lineWidth = 1.6;
+    for (let x = x0 + 9; x < x1 - 4; x += 20) {
+      circle(ctx, x, top + 16, 4); ctx.stroke();
+      circle(ctx, x, top + 26, 4); ctx.stroke();
+    }
   }
   ctx.fillStyle = 'rgba(255,255,255,0.15)';
   ctx.fillRect(x0, top, x1 - x0, 1.5);

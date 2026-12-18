@@ -3,17 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#14202c">
+  <meta name="theme-color" content="#211b16">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="description" content="حرب البلكونات — لعبة رمي كوميدي مصرية: شبشب وبيض وجردل وبطيخ وTNT من بلكونات إسكندرية.">
+  <meta name="description" content="حرب البلكونات: لعبة رمي من بلكونات إسكندرية والقاهرة، بالشبشب والبيض وجردل المية والبطيخ والـTNT.">
   <title>حرب البلكونات</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&family=Lalezar&display=swap" rel="stylesheet">
+  <link rel="preload" href="fonts/aref-ruqaa-arabic-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/marhey-arabic-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="fonts/fonts.css">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -27,115 +27,123 @@
         <div class="hud-center">
           <div id="turnChip" class="turn-chip"></div>
           <div class="hud-btns">
-            <button id="btnPause" class="icon-btn" aria-label="إيقاف مؤقت">❚❚</button>
-            <button id="btnFull" class="icon-btn fs-only" aria-label="ملء الشاشة">⛶</button>
+            <button id="btnPause" class="round-btn" aria-label="استراحة" data-icon="pause"></button>
+            <button id="btnFull" class="round-btn fs-only" aria-label="شاشة كاملة" data-icon="full"></button>
           </div>
         </div>
         <div class="team-card" id="teamB"></div>
       </div>
-      <div id="hint" class="hint hidden">اسحب لورا من أي حتة وسيب علشان ترمي 👆</div>
-      <div class="weapon-wrap">
+      <div id="hint" class="hint hidden">اسحب لورا من أي حتة وسيب</div>
+      <div class="shelf-wrap">
         <div id="wLabel" class="w-label"></div>
-        <div id="weaponBar" class="weapon-bar"></div>
+        <div id="weaponBar" class="shelf"></div>
       </div>
     </div>
 
     <!-- إعلان الدور -->
     <div id="banner" class="banner hidden">
-      <div class="banner-inner">
+      <div class="banner-strip">
         <div id="bannerTitle" class="banner-title"></div>
         <div id="bannerSub" class="banner-sub"></div>
       </div>
     </div>
 
     <!-- القائمة الرئيسية -->
-    <div id="menu" class="overlay">
-      <div class="menu-card">
-        <div class="logo">حرب البلكونات</div>
-        <div class="tagline">شبشب • بيض • جردل مية • بطيخ • TNT</div>
-        <button id="btnPlay" class="btn big">العب</button>
-        <button class="btn ghost" disabled>أونلاين — لسه مش متاح</button>
-        <div class="menu-row">
-          <button id="btnHow" class="btn small ghost">إزاي ألعب؟</button>
-          <button id="btnMute" class="btn small ghost"></button>
-          <button id="btnFull2" class="btn small ghost fs-only">⛶ ملء الشاشة</button>
+    <div id="menu" class="overlay menu-screen">
+      <div class="menu-side">
+        <div class="sign">
+          <i class="nail"></i><i class="nail"></i>
+          <h1 class="sign-title">حرب البلكونات</h1>
+          <div class="sign-sub">شبشب، بيض، جردل مية، بطيخ… وTNT كمان</div>
+        </div>
+        <div class="menu-actions">
+          <button id="btnPlay" class="tkt tkt-red">العب</button>
+          <button id="btnHow" class="tkt tkt-teal">إزاي ألعب</button>
+          <button class="tkt tkt-off" disabled>أونلاين <small>لسه مش متاح</small></button>
+          <div class="menu-mini">
+            <button id="btnMute" class="mini"></button>
+            <button id="btnFull2" class="mini fs-only"><span data-icon="full"></span>شاشة كاملة</button>
+          </div>
         </div>
       </div>
     </div>
 
     <!-- إزاي ألعب -->
     <div id="how" class="overlay modal hidden">
-      <div class="menu-card how-card">
-        <div class="logo small">إزاي ألعب؟</div>
-        <ul>
-          <li>اسحب لورا من أي مكان في الشاشة وسيب علشان ترمي. كل ما تسحب أكتر الرمية تبقى أقوى.</li>
-          <li>النقط البيضا بتوريك أول المسار بس، والباقي عليك.</li>
-          <li>الشبشب مالوش آخر. البيض والجردل والبطيخ والـTNT ليهم عدد محدود لكل شخصية.</li>
-          <li>الـTNT بتنط وبعدين تنفجر، أو بتنفجر على طول لو خبطت حد.</li>
-          <li>الشخصية اللي صحتها توصل صفر بتخرج، والفريق اللي كل شخصياته تخرج بيخسر.</li>
-        </ul>
-        <button id="howClose" class="btn">تمام</button>
+      <div class="paper how-card">
+        <h2 class="paper-title">إزاي ألعب</h2>
+        <ol>
+          <li>اسحب لورا من أي مكان في الشاشة وسيب. كل ما تسحب أكتر الرمية تبقى أقوى.</li>
+          <li>النقط بتوريك أول المسار بس، وبعدها بتختفي.</li>
+          <li>الشبشب مالوش آخر. البيض والجردل والبطيخ والـTNT ليهم عدد لكل شخصية.</li>
+          <li>الـTNT بتنط شوية وبعدين تنفجر، أو على طول لو خبطت حد.</li>
+          <li>اللي صحته تخلص بيخرج، والفريق اللي يخلص كله بيخسر.</li>
+        </ol>
+        <button id="howClose" class="tkt tkt-teal">تمام</button>
       </div>
     </div>
 
     <!-- تجهيز الماتش -->
     <div id="setup" class="overlay hidden">
-      <div class="setup-card">
-        <div class="setup-head">
-          <button id="btnBack" class="icon-btn" aria-label="رجوع">→</button>
-          <div class="setup-title">جهّز الماتش</div>
-          <span class="map-chip">🌊 الخريطة: إسكندرية</span>
+      <div class="sheet">
+        <div class="sheet-top">
+          <button id="btnBack" class="round-btn" aria-label="رجوع" data-icon="back"></button>
+          <h2 class="sheet-title">جهّز الماتش</h2>
+          <div class="tabs" id="mapSeg">
+            <button data-map="alex">إسكندرية</button>
+            <button data-map="cairo">القاهرة</button>
+          </div>
         </div>
-        <div class="setup-row">
-          <div class="seg" id="modeSeg">
+        <div class="sheet-row">
+          <div class="tabs" id="modeSeg">
             <button data-size="2">٢ ضد ٢</button>
             <button data-size="3">٣ ضد ٣</button>
             <button data-size="4">٤ ضد ٤</button>
           </div>
           <div class="stepper">
-            <span>عدد اللاعبين</span>
+            <span>اللاعبين</span>
             <button id="plMinus" aria-label="أقل">−</button>
             <b id="plCount">2</b>
             <button id="plPlus" aria-label="أكتر">+</button>
           </div>
         </div>
         <div class="teams">
-          <div class="team-setup" id="setupA"></div>
-          <div class="team-setup" id="setupB"></div>
+          <div class="poster" id="setupA"></div>
+          <div class="poster" id="setupB"></div>
         </div>
-        <button id="btnStart" class="btn big">يلا نلعب!</button>
+        <button id="btnStart" class="stamp">يلا!</button>
       </div>
     </div>
 
     <!-- اختيار شخصية -->
     <div id="picker" class="overlay modal hidden">
-      <div class="picker-card">
-        <div class="picker-title" id="pickerTitle">اختار شخصية</div>
+      <div class="paper picker-card">
+        <h2 class="paper-title" id="pickerTitle">اختار شخصية</h2>
         <div class="picker-grid" id="pickerGrid"></div>
-        <button id="pickerClose" class="btn small ghost">إلغاء</button>
+        <button id="pickerClose" class="mini">إلغاء</button>
       </div>
     </div>
 
-    <!-- إيقاف مؤقت -->
+    <!-- استراحة -->
     <div id="pause" class="overlay modal hidden">
-      <div class="menu-card">
-        <div class="logo small">استراحة</div>
-        <button id="btnResume" class="btn">كمّل</button>
-        <button id="btnRestart" class="btn ghost">ابدأ الماتش من الأول</button>
-        <button id="btnMute2" class="btn ghost"></button>
-        <button id="btnQuit" class="btn ghost">القائمة الرئيسية</button>
+      <div class="paper pause-card">
+        <h2 class="paper-title">استراحة</h2>
+        <button id="btnResume" class="tkt tkt-red">كمّل</button>
+        <button id="btnRestart" class="tkt tkt-teal">ابدأ الماتش من الأول</button>
+        <button id="btnQuit" class="tkt tkt-plain">القائمة الرئيسية</button>
+        <button id="btnMute2" class="mini"></button>
       </div>
     </div>
 
     <!-- نهاية الماتش -->
     <div id="over" class="overlay modal hidden">
-      <div class="menu-card over-card">
-        <div class="logo small" id="overTitle"></div>
+      <div class="paper over-card">
+        <h2 class="paper-title" id="overTitle"></h2>
         <div id="overStats" class="stats"></div>
-        <div class="menu-row">
-          <button id="btnAgain" class="btn">ماتش تاني</button>
-          <button id="btnSetup" class="btn ghost">غيّر الفرق</button>
-          <button id="btnMenu" class="btn ghost">القائمة</button>
+        <div class="over-actions">
+          <button id="btnAgain" class="tkt tkt-red">ماتش تاني</button>
+          <button id="btnSetup" class="tkt tkt-teal">غيّر الفرق</button>
+          <button id="btnMenu" class="tkt tkt-plain">القائمة</button>
         </div>
       </div>
     </div>
@@ -143,7 +151,7 @@
     <!-- لف الموبايل -->
     <div id="rotate" class="rotate hidden">
       <div class="phone-icon"></div>
-      <div class="rotate-text">لف الموبايل بالعرض علشان تلعب</div>
+      <div class="rotate-text">لف الموبايل بالعرض</div>
     </div>
   </div>
   <script type="module" src="js/main.js"></script>

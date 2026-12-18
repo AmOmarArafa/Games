@@ -469,7 +469,7 @@ export function drawCharacter(ctx, def, o) {
     ctx.stroke();
   }
   if (showWeapon) {
-    drawWeapon(ctx, o.weapon, hand.x - Math.cos(a) * 5, hand.y - Math.sin(a) * 5, a + 0.4, 0.8, { lit: o.weapon === 'tnt', t });
+    drawWeapon(ctx, o.weapon, hand.x - Math.cos(a) * 5, hand.y - Math.sin(a) * 5, a + 0.4, 0.8, { lit: o.weapon === 'tnt', t, color: o.weaponColor });
     ctx.fillStyle = def.skin;
     ctx.strokeStyle = INK;
     ctx.lineWidth = 1.2;
@@ -646,9 +646,10 @@ function drawHead(ctx, def, expr, o, t) {
     ctx.stroke();
     ctx.fillStyle = def.skin;
     ctx.lineWidth = 1.8;
-    circle(ctx, 0, 0, R);
+    ellipse(ctx, 0, 0.6, R - 0.3, R + 0.9);
     ctx.fill();
     ctx.stroke();
+
   }
 
   // مناخير
@@ -666,8 +667,8 @@ function drawHead(ctx, def, expr, o, t) {
     ellipse(ctx, -1.5, 5.5, 2.6, 2.2);
     ctx.fill();
   } else {
-    ctx.fillStyle = 'rgba(255,90,90,0.2)';
-    ellipse(ctx, 8.5, 6, 3.4, 2.2);
+    ctx.fillStyle = 'rgba(255,95,95,0.24)';
+    ellipse(ctx, 9, 5.5, 3.8, 2.3);
     ctx.fill();
   }
 
@@ -868,46 +869,31 @@ function face(ctx, def, expr) {
     ctx.fill();
     ctx.stroke();
   } else {
-    const look = expr === 'aim' ? 1.4 : 0.8;
-    ctx.fillStyle = '#fff';
-    ctx.lineWidth = 1;
-    ellipse(ctx, ex1, ey, 3.5, 4.3); ctx.fill(); ctx.stroke();
-    ellipse(ctx, ex2, ey, 3.1, 4); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = def.eyes || '#3a2414';
-    circle(ctx, ex1 + look, ey + 0.4, 2.1); ctx.fill();
-    circle(ctx, ex2 + look * 0.9, ey + 0.4, 1.9); ctx.fill();
-    ctx.fillStyle = '#111';
-    circle(ctx, ex1 + look, ey + 0.4, 1.1); ctx.fill();
-    circle(ctx, ex2 + look * 0.9, ey + 0.4, 1); ctx.fill();
-    ctx.fillStyle = '#fff';
-    circle(ctx, ex1 + look + 0.7, ey - 0.7, 0.7); ctx.fill();
-
-    if (def.extras?.lashes) {
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(ex1 + 2.8, ey - 3.5); ctx.lineTo(ex1 + 4.6, ey - 4.6);
-      ctx.moveTo(ex2 + 2.4, ey - 3.3); ctx.lineTo(ex2 + 4.2, ey - 4.3);
-      ctx.stroke();
-    }
+    // عيون لوزية طبيعية زي الرسم الأصلي
+    const look = expr === 'aim' ? 1.2 : 0.7;
+    const sq = expr === 'aim' ? 0.62 : def.extras?.grin ? 0.8 : 1;
+    const iris = def.eyes || '#3a2414';
+    const lashes = !!def.extras?.lashes;
+    almondEye(ctx, ex1, ey, 4.0, 3.0 * sq, iris, look, lashes);
+    almondEye(ctx, ex2, ey, 3.4, 2.7 * sq, iris, look * 0.9, lashes);
 
     const browC = ['bald', 'hijab', 'shaved'].includes(def.hair?.style) ? (def.extras?.beard || '#2b1d14') : def.hair.color;
     ctx.strokeStyle = browC;
-    ctx.lineWidth = heavy ? 2.6 : 2;
+    ctx.lineWidth = heavy ? 2.3 : 1.7;
     ctx.beginPath();
     if (expr === 'aim') {
-      ctx.moveTo(ex1 - 3, ey - 7); ctx.lineTo(ex1 + 2.5, ey - 5.2);
-      ctx.moveTo(ex2 - 2, ey - 5.2); ctx.lineTo(ex2 + 3, ey - 6.6);
+      ctx.moveTo(ex1 - 3, ey - 7.6); ctx.lineTo(ex1 + 2.5, ey - 5.8);
+      ctx.moveTo(ex2 - 2, ey - 5.8); ctx.lineTo(ex2 + 3, ey - 7.2);
     } else if (expr === 'worried') {
-      ctx.moveTo(ex1 - 3, ey - 5.2); ctx.lineTo(ex1 + 2.5, ey - 7.4);
-      ctx.moveTo(ex2 - 2, ey - 7.4); ctx.lineTo(ex2 + 3, ey - 5.2);
+      ctx.moveTo(ex1 - 3, ey - 5.8); ctx.lineTo(ex1 + 2.5, ey - 8.0);
+      ctx.moveTo(ex2 - 2, ey - 8.0); ctx.lineTo(ex2 + 3, ey - 5.8);
     } else if (def.extras?.pout) {
       // حاجب مرفوع بثقة
-      ctx.moveTo(ex1 - 3, ey - 6.2); ctx.quadraticCurveTo(ex1, ey - 7.6, ex1 + 3, ey - 6.4);
-      ctx.moveTo(ex2 - 2.5, ey - 7.2); ctx.quadraticCurveTo(ex2, ey - 9, ex2 + 3, ey - 7.4);
+      ctx.moveTo(ex1 - 3, ey - 6.8); ctx.quadraticCurveTo(ex1, ey - 8.2, ex1 + 3, ey - 7.0);
+      ctx.moveTo(ex2 - 2.5, ey - 7.8); ctx.quadraticCurveTo(ex2, ey - 9.6, ex2 + 3, ey - 8.0);
     } else {
-      ctx.moveTo(ex1 - 3, ey - 6.4); ctx.quadraticCurveTo(ex1, ey - 8, ex1 + 3, ey - 6.4);
-      ctx.moveTo(ex2 - 2.5, ey - 6.4); ctx.quadraticCurveTo(ex2, ey - 7.8, ex2 + 2.8, ey - 6.4);
+      ctx.moveTo(ex1 - 3, ey - 7.0); ctx.quadraticCurveTo(ex1, ey - 8.6, ex1 + 3, ey - 7.0);
+      ctx.moveTo(ex2 - 2.5, ey - 7.0); ctx.quadraticCurveTo(ex2, ey - 8.4, ex2 + 2.8, ey - 7.0);
     }
     ctx.stroke();
 
@@ -980,6 +966,51 @@ function face(ctx, def, expr) {
     ctx.ellipse(10, 5.4, 6.2, 2.5, -0.05, 0, PI * 2);
     ctx.fill();
   }
+}
+
+function almondEye(ctx, cx, cy, w, h, iris, look, lashes) {
+  const lid = () => {
+    ctx.beginPath();
+    ctx.moveTo(cx - w, cy + 0.3);
+    ctx.quadraticCurveTo(cx - 0.2, cy - h * 2.1, cx + w, cy - 0.4);
+  };
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(cx - w, cy + 0.3);
+  ctx.quadraticCurveTo(cx - 0.2, cy - h * 2.1, cx + w, cy - 0.4);
+  ctx.quadraticCurveTo(cx + 0.3, cy + h * 1.6, cx - w, cy + 0.3);
+  ctx.closePath();
+  ctx.fillStyle = '#fbf7f1';
+  ctx.fill();
+  ctx.clip();
+  ctx.fillStyle = iris;
+  circle(ctx, cx + look, cy - 0.4, 2.25);
+  ctx.fill();
+  ctx.fillStyle = '#120c08';
+  circle(ctx, cx + look, cy - 0.3, 1.05);
+  ctx.fill();
+  ctx.fillStyle = '#fff';
+  circle(ctx, cx + look + 0.8, cy - 1.1, 0.65);
+  ctx.fill();
+  ctx.restore();
+  // جفن فوق
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = lashes ? 1.35 : 1.05;
+  lid();
+  ctx.stroke();
+  if (lashes) {
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(cx + w - 0.2, cy - 0.5); ctx.lineTo(cx + w + 1.8, cy - 1.9);
+    ctx.stroke();
+  }
+  // جفن تحت خفيف
+  ctx.strokeStyle = 'rgba(60,30,20,0.3)';
+  ctx.lineWidth = 0.7;
+  ctx.beginPath();
+  ctx.moveTo(cx - w * 0.7, cy + 1);
+  ctx.quadraticCurveTo(cx, cy + h * 1.3, cx + w * 0.8, cy + 0.4);
+  ctx.stroke();
 }
 
 function capShape(ctx, R) {

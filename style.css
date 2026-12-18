@@ -1,10 +1,16 @@
+/* حرب البلكونات — ستايل ورق ويافطات محلات */
 :root {
-  --panel: rgba(18, 26, 38, 0.94);
-  --ink: #111;
-  --accent: #ffb703;
-  --pink: #ef476f;
-  --text: #fff;
-  --c: #e63946;
+  --paper: #f3e5c3;
+  --paper-2: #ead6aa;
+  --ink: #211b16;
+  --red: #c8412b;
+  --teal: #1d6b73;
+  --mustard: #e2a33a;
+  --wood: #7a4b2a;
+  --c: #c8412b;
+  --ruqaa: "Aref Ruqaa", "Rakkas", serif;
+  --display: "Rakkas", "Marhey", serif;
+  --body: "Marhey", "Rakkas", system-ui, sans-serif;
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -12,30 +18,40 @@
 html, body {
   margin: 0;
   height: 100%;
-  background: #0d1620;
+  background: #211b16;
   overflow: hidden;
-  font-family: Cairo, Tahoma, sans-serif;
-  color: var(--text);
+  font-family: var(--body);
+  color: var(--ink);
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
   overscroll-behavior: none;
 }
-
-button { font-family: inherit; }
+button { font-family: inherit; color: inherit; }
+svg { display: block; }
 
 #app { position: fixed; inset: 0; overflow: hidden; }
-
-#game {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
-  touch-action: none;
-}
-
+#game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 .hidden { display: none !important; }
+
+/* ورق */
+.paper {
+  background:
+    repeating-linear-gradient(0deg, rgba(120, 90, 40, 0.06) 0 1px, transparent 1px 24px),
+    radial-gradient(circle at 20% 15%, rgba(255, 255, 255, 0.5), transparent 60%),
+    var(--paper);
+  border: 3px solid var(--ink);
+  border-radius: 6px 14px 8px 18px;
+  box-shadow: 6px 7px 0 var(--ink);
+}
+.paper-title {
+  font-family: var(--ruqaa);
+  font-weight: 700;
+  font-size: clamp(26px, 7vh, 40px);
+  margin: 0;
+  line-height: 1.3;
+  color: var(--red);
+}
 
 /* ===== نوافذ ===== */
 .overlay {
@@ -44,184 +60,302 @@ button { font-family: inherit; }
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
-    max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
-  background: rgba(8, 14, 22, 0.42);
+  padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
   z-index: 10;
 }
-.overlay.modal { background: rgba(8, 14, 22, 0.62); z-index: 20; }
+.overlay.modal { background: rgba(33, 27, 22, 0.55); z-index: 20; }
 
-.menu-card {
-  background: var(--panel);
-  border: 3px solid var(--ink);
-  border-radius: 18px;
-  box-shadow: 0 6px 0 var(--ink), 0 14px 34px rgba(0, 0, 0, 0.45);
-  padding: 14px 22px 18px;
+/* ===== القائمة الرئيسية ===== */
+.menu-screen {
+  justify-content: flex-start;
+  align-items: stretch;
+  background: linear-gradient(270deg, rgba(33, 27, 22, 0.72) 0%, rgba(33, 27, 22, 0.35) 38%, rgba(33, 27, 22, 0) 60%);
+}
+.menu-side {
+  width: min(400px, 52%);
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  align-items: stretch;
-  min-width: 270px;
-  max-width: 100%;
-  max-height: 100%;
-  overflow: auto;
-  text-align: center;
-  animation: pop 0.25s ease-out;
+  justify-content: center;
+  gap: clamp(10px, 3vh, 22px);
+  padding-inline-start: 2%;
 }
-
-.logo {
-  font-family: Lalezar, Cairo, sans-serif;
-  font-size: clamp(34px, 9vh, 64px);
-  color: #ffd166;
-  -webkit-text-stroke: 2px var(--ink);
-  text-shadow: 0 4px 0 var(--ink);
-  line-height: 1.15;
+.sign {
+  position: relative;
+  background: var(--red);
+  border: 4px solid var(--ink);
+  border-radius: 4px;
+  padding: 10px 18px 12px;
+  transform: rotate(-2.2deg);
+  box-shadow: 5px 6px 0 var(--ink), inset 0 0 0 3px rgba(255, 236, 200, 0.55);
+  color: #fff3d6;
 }
-.logo.small { font-size: clamp(26px, 7vh, 42px); }
-.tagline { font-size: 14px; opacity: 0.85; margin-top: -4px; }
+.sign .nail {
+  position: absolute;
+  top: 7px;
+  width: 9px; height: 9px;
+  border-radius: 50%;
+  background: #d8d1c2;
+  border: 2px solid var(--ink);
+}
+.sign .nail:first-child { right: 9px; }
+.sign .nail:nth-child(2) { left: 9px; }
+.sign-title {
+  font-family: var(--ruqaa);
+  font-weight: 700;
+  font-size: clamp(36px, 11vh, 64px);
+  margin: 0;
+  line-height: 1.25;
+  text-shadow: 3px 3px 0 var(--ink);
+}
+.sign-sub { font-size: clamp(12px, 3.2vh, 15px); font-weight: 600; opacity: 0.95; }
 
-.menu-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.menu-actions { display: flex; flex-direction: column; align-items: flex-start; gap: 9px; }
+.menu-mini { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
 
-.btn {
-  font-family: Lalezar, Cairo, sans-serif;
-  font-size: 20px;
-  padding: 7px 18px 5px;
-  border-radius: 12px;
+/* زراير زي التذاكر */
+.tkt {
+  font-family: var(--display);
+  font-size: clamp(19px, 5.4vh, 26px);
+  padding: 4px 26px 6px;
   border: 3px solid var(--ink);
-  background: var(--accent);
-  color: #1b1b1b;
-  box-shadow: 0 4px 0 var(--ink);
+  border-radius: 3px 10px 4px 12px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
   cursor: pointer;
-  transition: transform 0.06s;
+  position: relative;
+  transition: transform 0.08s, box-shadow 0.08s;
 }
-.btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
-.btn.big { font-size: 26px; padding: 8px 26px 6px; background: var(--pink); color: #fff; }
-.btn.ghost { background: #2b3a4d; color: #fff; }
-.btn.small { font-size: 15px; padding: 4px 12px 2px; }
-.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.tkt::after {
+  content: "";
+  position: absolute;
+  top: 4px; bottom: 4px;
+  inset-inline-end: 9px;
+  border-inline-start: 2px dashed currentColor;
+  opacity: 0.35;
+}
+.tkt { padding-inline-end: 34px; }
+.tkt:active:not(:disabled) { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--ink); }
+.tkt-red { background: var(--red); color: #fff3d6; }
+.tkt-teal { background: var(--teal); color: #f3e5c3; }
+.tkt-plain { background: var(--paper-2); }
+.tkt-off { background: #b9ab8c; color: #5b5245; cursor: not-allowed; box-shadow: 3px 3px 0 #5b5245; border-color: #5b5245; }
+.tkt small { font-family: var(--body); font-size: 12px; }
+.menu-actions .tkt:nth-child(1) { transform: rotate(1deg); }
+.menu-actions .tkt:nth-child(2) { transform: rotate(-1.2deg); margin-inline-start: 14px; }
+.menu-actions .tkt:nth-child(3) { transform: rotate(0.6deg); margin-inline-start: 6px; }
 
-.icon-btn {
+.mini {
+  font-family: var(--body);
+  font-weight: 600;
+  font-size: 13px;
+  padding: 4px 10px;
+  border: 2px solid var(--ink);
+  border-radius: 20px;
+  background: var(--paper);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  box-shadow: 2px 2px 0 var(--ink);
+}
+.mini svg { width: 15px; height: 15px; }
+
+.round-btn {
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  border: 2px solid var(--ink);
-  background: #fff;
-  color: #111;
-  font-size: 15px;
-  font-weight: 900;
+  border: 2.5px solid var(--ink);
+  background: var(--paper);
   cursor: pointer;
-  box-shadow: 0 2px 0 var(--ink);
+  box-shadow: 2px 3px 0 var(--ink);
   pointer-events: auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   padding: 0;
 }
+.round-btn svg { width: 17px; height: 17px; }
 
-.how-card ul { text-align: right; margin: 0; padding-right: 20px; line-height: 1.7; font-size: 15px; max-width: 520px; }
+/* إزاي ألعب */
+.how-card, .pause-card { padding: 14px 24px 18px; max-width: 560px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; max-height: 100%; overflow: auto; }
+.how-card ol { margin: 0; padding-inline-start: 22px; line-height: 1.75; font-size: 15px; }
+.pause-card { align-items: stretch; min-width: 260px; transform: rotate(-0.8deg); }
 
 /* ===== تجهيز الماتش ===== */
-.setup-card {
-  background: var(--panel);
-  border: 3px solid var(--ink);
-  border-radius: 18px;
-  box-shadow: 0 6px 0 var(--ink);
-  padding: 10px 14px 14px;
-  width: min(980px, 100%);
+.sheet {
+  width: min(1000px, 100%);
   max-height: 100%;
   overflow: auto;
+  position: relative;
+  background:
+    repeating-linear-gradient(0deg, rgba(29, 107, 115, 0.09) 0 1px, transparent 1px 26px),
+    var(--paper);
+  border: 3px solid var(--ink);
+  border-radius: 4px;
+  box-shadow: 6px 7px 0 var(--ink);
+  padding: 8px 16px 14px;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  animation: pop 0.25s ease-out;
 }
-.setup-head { display: flex; align-items: center; gap: 10px; }
-.setup-title { font-family: Lalezar, Cairo; font-size: 26px; color: #ffd166; -webkit-text-stroke: 1px #000; }
-.map-chip { margin-inline-start: auto; background: #1d7fd1; border: 2px solid #000; border-radius: 20px; padding: 2px 10px; font-size: 13px; font-weight: 700; }
+.sheet::before {
+  /* خط الهامش الأحمر */
+  content: "";
+  position: absolute;
+  top: 0; bottom: 0;
+  right: 52px;
+  border-right: 2px solid rgba(200, 65, 43, 0.35);
+  pointer-events: none;
+}
+.sheet-top, .sheet-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; position: relative; }
+.sheet-row { justify-content: space-between; }
+.sheet-title { font-family: var(--ruqaa); font-weight: 700; font-size: 30px; margin: 0; color: var(--ink); line-height: 1.2; }
+.sheet-top .tabs { margin-inline-start: auto; }
 
-.setup-row { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
-.seg { display: flex; border: 3px solid #000; border-radius: 12px; overflow: hidden; }
-.seg button {
-  font-family: Lalezar, Cairo;
-  font-size: 18px;
-  padding: 4px 14px 2px;
-  border: 0;
-  background: #2b3a4d;
-  color: #fff;
+.tabs { display: flex; gap: 4px; align-items: flex-end; }
+.tabs button {
+  font-family: var(--display);
+  font-size: 17px;
+  padding: 3px 14px 5px;
+  border: 2.5px solid var(--ink);
+  border-radius: 10px 10px 2px 2px;
+  background: var(--paper-2);
   cursor: pointer;
+  transform: translateY(3px);
 }
-.seg button + button { border-right: 2px solid #000; }
-.seg button.on { background: var(--accent); color: #111; }
+.tabs button.on { background: var(--mustard); transform: translateY(0); box-shadow: 0 -2px 0 var(--ink) inset; }
 
 .stepper { display: flex; align-items: center; gap: 8px; font-weight: 700; }
 .stepper button {
-  width: 32px; height: 32px; border-radius: 50%; border: 2px solid #000;
-  background: #fff; color: #111; font-size: 20px; font-weight: 900; cursor: pointer; line-height: 1;
+  width: 30px; height: 30px;
+  border-radius: 6px 10px 6px 10px;
+  border: 2.5px solid var(--ink);
+  background: var(--paper);
+  font-family: var(--display);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 2px 2px 0 var(--ink);
 }
-.stepper b { font-size: 22px; min-width: 18px; text-align: center; }
+.stepper b { font-family: var(--display); font-size: 24px; min-width: 18px; text-align: center; font-weight: 400; }
 
-.teams { display: flex; gap: 10px; direction: ltr; }
-.team-setup {
+.teams { display: flex; gap: 18px; direction: ltr; padding: 6px 4px 2px; }
+.poster {
   flex: 1;
   direction: rtl;
-  background: rgba(255, 255, 255, 0.05);
-  border: 3px solid var(--c);
-  border-radius: 14px;
-  padding: 6px 8px 8px;
+  position: relative;
+  background: #fffaf0;
+  border: 2.5px solid var(--ink);
+  border-top: 8px solid var(--c);
+  padding: 8px 10px 10px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 7px;
   min-width: 0;
+  box-shadow: 3px 4px 0 rgba(33, 27, 22, 0.85);
 }
+.poster:first-child { transform: rotate(-0.9deg); }
+.poster:last-child { transform: rotate(0.7deg); }
+.poster::before, .poster::after {
+  /* شريط لزق */
+  content: "";
+  position: absolute;
+  top: -15px;
+  width: 54px; height: 18px;
+  background: rgba(226, 214, 170, 0.85);
+  border: 1px solid rgba(33, 27, 22, 0.2);
+}
+.poster::before { right: 18px; transform: rotate(5deg); }
+.poster::after { left: 18px; transform: rotate(-4deg); }
+
 .team-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.team-name { font-family: Lalezar, Cairo; font-size: 19px; }
-.team-side { font-size: 12px; opacity: 0.75; }
-.team-head .btn { margin-inline-start: auto; }
-.swatches { display: flex; gap: 5px; flex-wrap: wrap; }
-.swatch {
-  width: 22px; height: 22px; border-radius: 50%;
-  border: 2px solid #000; cursor: pointer; padding: 0;
+.team-head .pen { width: 18px; height: 18px; color: var(--c); flex: none; }
+.team-name-input {
+  font-family: var(--display);
+  font-size: 19px;
+  width: 160px;
+  max-width: 48%;
+  padding: 0 4px 2px;
+  border: 0;
+  border-bottom: 2.5px dashed var(--ink);
+  background: transparent;
+  color: var(--ink);
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
 }
-.swatch.on { outline: 3px solid #fff; outline-offset: 1px; }
-.swatch.taken { opacity: 0.35; }
-.slots { display: flex; gap: 6px; flex-wrap: wrap; }
-.slot {
-  width: 74px;
-  background: rgba(255, 255, 255, 0.92);
-  border: 2px solid #000;
-  border-radius: 12px;
-  padding: 2px 2px 3px;
+.team-name-input:focus { border-bottom-style: solid; border-bottom-color: var(--c); }
+.team-name-input::placeholder { color: #8a7a5c; }
+.team-side { font-size: 12px; color: #6d604a; }
+.team-head .mini { margin-inline-start: auto; }
+
+.swatches { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.swatch {
+  width: 23px; height: 23px;
+  border-radius: 50%;
+  border: 2.5px solid var(--ink);
   cursor: pointer;
-  color: #111;
+  padding: 0;
+}
+.swatch.orig {
+  width: auto;
+  border-radius: 12px;
+  padding: 0 8px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  white-space: nowrap;
+  background: repeating-linear-gradient(-45deg, #fffaf0 0 5px, #ead6aa 5px 10px);
+}
+.swatch.on { box-shadow: 0 0 0 3px #fffaf0, 0 0 0 5px var(--ink); }
+.swatch.taken { opacity: 0.3; }
+
+.slots { display: flex; gap: 8px; flex-wrap: wrap; }
+.slot {
+  width: 76px;
+  background: var(--paper);
+  border: 2.5px solid var(--ink);
+  border-radius: 3px;
+  padding: 3px 2px 4px;
+  cursor: pointer;
   display: flex;
   flex-direction: column;
   align-items: center;
-  box-shadow: 0 3px 0 #000;
+  box-shadow: 3px 3px 0 var(--ink);
 }
-.slot:active { transform: translateY(2px); box-shadow: 0 1px 0 #000; }
-.slot canvas { width: 64px; height: 70px; }
-.slot .nm { font-family: Lalezar, Cairo; font-size: 14px; line-height: 1.1; direction: ltr; }
-.slot .pl { font-size: 10px; font-weight: 700; color: #555; }
+.slot:nth-child(odd) { transform: rotate(-1.5deg); }
+.slot:nth-child(even) { transform: rotate(1.2deg); }
+.slot:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
+.slot canvas { width: 66px; height: 72px; }
+.slot .nm { font-family: var(--display); font-size: 15px; line-height: 1.1; direction: ltr; }
+.slot .pl { font-size: 10px; font-weight: 700; color: #6d604a; }
+
+.stamp {
+  align-self: flex-end;
+  font-family: var(--ruqaa);
+  font-weight: 700;
+  font-size: 34px;
+  line-height: 1;
+  padding: 8px 34px 12px;
+  color: var(--red);
+  background: transparent;
+  border: 4px solid var(--red);
+  border-radius: 8px;
+  outline: 2px solid var(--red);
+  outline-offset: -9px;
+  transform: rotate(-4deg);
+  cursor: pointer;
+  margin-inline-end: 8px;
+}
+.stamp:active { transform: rotate(-4deg) scale(0.95); }
 
 /* ===== اختيار شخصية ===== */
-.picker-card {
-  background: var(--panel);
-  border: 3px solid var(--ink);
-  border-radius: 18px;
-  box-shadow: 0 6px 0 var(--ink);
-  padding: 10px 14px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  align-items: center;
-  max-height: 100%;
-  overflow: auto;
-  animation: pop 0.2s ease-out;
-}
-.picker-title { font-family: Lalezar, Cairo; font-size: 22px; }
-.picker-grid { display: grid; grid-template-columns: repeat(4, 84px); gap: 8px; direction: ltr; }
-.picker-grid .slot { width: 84px; }
-.picker-grid .slot canvas { width: 74px; height: 80px; }
+.picker-card { padding: 10px 16px 14px; display: flex; flex-direction: column; gap: 10px; align-items: center; max-height: 100%; overflow: auto; }
+.picker-grid { display: grid; grid-template-columns: repeat(4, 86px); gap: 10px; direction: ltr; }
+.picker-grid .slot { width: 86px; }
+.picker-grid .slot canvas { width: 76px; height: 82px; }
 
 /* ===== واجهة اللعب ===== */
 #hud { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
@@ -237,85 +371,109 @@ button { font-family: inherit; }
   gap: 8px;
 }
 .team-card {
-  background: rgba(15, 22, 32, 0.8);
-  border: 2px solid #000;
-  border-top: 5px solid var(--c);
-  border-radius: 10px;
-  padding: 3px 7px 5px;
-  width: clamp(118px, 17vw, 175px);
+  position: relative;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-inline-start: 6px solid var(--c);
+  border-radius: 2px 8px 2px 8px;
+  padding: 3px 8px 5px;
+  width: clamp(120px, 17vw, 175px);
   direction: rtl;
   font-size: 11px;
+  box-shadow: 3px 3px 0 rgba(33, 27, 22, 0.8);
 }
-.team-card .tt { font-family: Lalezar, Cairo; font-size: 14px; line-height: 1.3; }
+#teamA { transform: rotate(-1deg); }
+#teamB { transform: rotate(1deg); }
+.team-card .tt { font-family: var(--display); font-size: 14px; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.team-card .tt small { font-family: var(--body); color: #6d604a; }
 .team-card .row { display: flex; align-items: center; gap: 5px; height: 13px; }
 .team-card .row .n { width: 52px; direction: ltr; text-align: right; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 700; }
-.team-card .row.out { opacity: 0.4; text-decoration: line-through; }
-.team-card .row.act .n { color: #ffd166; }
-.bar { flex: 1; height: 6px; background: rgba(0, 0, 0, 0.55); border-radius: 3px; overflow: hidden; }
-.bar i { display: block; height: 100%; background: #4caf50; transition: width 0.3s; }
+.team-card .row.out { opacity: 0.38; text-decoration: line-through; }
+.team-card .row.act .n { color: var(--red); }
+.bar { flex: 1; height: 6px; background: rgba(33, 27, 22, 0.18); border: 1px solid rgba(33, 27, 22, 0.5); border-radius: 1px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: #4f8a3a; transition: width 0.3s; }
 
 .hud-center { display: flex; flex-direction: column; align-items: center; gap: 5px; }
 .turn-chip {
-  background: rgba(15, 22, 32, 0.88);
-  border: 2px solid #000;
-  border-radius: 20px;
-  padding: 2px 12px 0;
-  font-family: Lalezar, Cairo;
+  position: relative;
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: 3px;
+  padding: 2px 12px 4px;
+  font-family: var(--display);
   font-size: 16px;
   direction: rtl;
   white-space: nowrap;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
+  transform: rotate(-1deg);
+  box-shadow: 2px 3px 0 rgba(0, 0, 0, 0.35);
 }
-.turn-chip .dot { width: 12px; height: 12px; border-radius: 50%; border: 2px solid #000; display: inline-block; }
-.turn-chip small { font-family: Cairo; font-size: 11px; opacity: 0.85; }
-.hud-btns { display: flex; gap: 6px; }
+.turn-chip .dot { width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--paper); display: inline-block; }
+.turn-chip small { font-family: var(--body); font-size: 11px; opacity: 0.8; }
+.hud-btns { display: flex; gap: 7px; }
 
 .hint {
   position: absolute;
-  top: 38%;
+  top: 40%;
   left: 50%;
-  transform: translateX(-50%);
-  background: rgba(0, 0, 0, 0.7);
-  border: 2px solid #fff;
-  border-radius: 20px;
-  padding: 5px 14px;
+  transform: translateX(-50%) rotate(-1.5deg);
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: 2px;
+  padding: 3px 14px 5px;
   font-weight: 700;
   font-size: 15px;
   white-space: nowrap;
-  animation: pulse 1.4s infinite;
+  box-shadow: 3px 3px 0 var(--ink);
+  animation: nudge 1.6s ease-in-out infinite;
 }
 
-.weapon-wrap {
+/* رف الأسلحة */
+.shelf-wrap {
   position: absolute;
-  bottom: max(6px, env(safe-area-inset-bottom));
+  bottom: max(4px, env(safe-area-inset-bottom));
   left: 50%;
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
 }
 .w-label {
-  font-family: Lalezar, Cairo;
+  font-family: var(--display);
   font-size: 15px;
-  background: rgba(0, 0, 0, 0.6);
-  border-radius: 10px;
-  padding: 0 10px;
-  min-height: 0;
+  background: var(--ink);
+  color: var(--paper);
+  padding: 0 10px 2px;
+  border-radius: 2px;
+  margin-bottom: 3px;
+  transform: rotate(-1.5deg);
 }
 .w-label:empty { display: none; }
-.weapon-bar { display: flex; gap: 7px; direction: ltr; pointer-events: auto; transition: opacity 0.2s; }
-.weapon-bar.busy { opacity: 0.45; pointer-events: none; }
+.shelf {
+  display: flex;
+  gap: 6px;
+  direction: ltr;
+  pointer-events: auto;
+  padding: 5px 8px 7px;
+  background:
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.08) 0 2px, transparent 2px 38px),
+    linear-gradient(#8a5a33, #6b4223);
+  border: 2.5px solid var(--ink);
+  border-radius: 3px;
+  box-shadow: 0 4px 0 var(--ink);
+  transition: opacity 0.2s;
+}
+.shelf.busy { opacity: 0.5; pointer-events: none; }
+.shelf:empty { display: none; }
 .wbtn {
   position: relative;
-  width: 54px;
-  height: 54px;
-  border-radius: 12px;
-  border: 3px solid #000;
-  background: rgba(255, 255, 255, 0.93);
-  box-shadow: 0 3px 0 #000;
+  width: 50px;
+  height: 50px;
+  border: 2.5px solid var(--ink);
+  border-radius: 3px;
+  background: var(--paper);
   padding: 2px;
   cursor: pointer;
   transition: transform 0.1s;
@@ -323,108 +481,123 @@ button { font-family: inherit; }
 .wbtn img { width: 100%; height: 100%; display: block; pointer-events: none; }
 .wbtn .cnt {
   position: absolute;
-  top: -8px;
-  right: -8px;
-  background: var(--pink);
-  color: #fff;
-  border: 2px solid #000;
-  border-radius: 10px;
-  font-size: 12px;
-  font-weight: 900;
-  min-width: 21px;
-  padding: 0 4px;
-  line-height: 17px;
+  bottom: -7px;
+  left: -7px;
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: 2px;
+  font-family: var(--display);
+  font-size: 13px;
+  min-width: 20px;
+  padding: 0 4px 1px;
+  line-height: 16px;
+  text-align: center;
 }
-.wbtn.active { background: #ffd166; transform: translateY(-5px); box-shadow: 0 6px 0 #000; }
+.wbtn.active { background: var(--mustard); transform: translateY(-6px) rotate(-3deg); }
 .wbtn:disabled { opacity: 0.35; cursor: not-allowed; }
 
 /* ===== إعلان الدور ===== */
-.banner {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 8;
-  pointer-events: none;
-}
-.banner-inner {
-  background: var(--c);
-  border: 4px solid #000;
-  border-radius: 18px;
-  box-shadow: 0 6px 0 #000;
-  padding: 6px 28px 4px;
+.banner { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 8; pointer-events: none; }
+.banner-strip {
+  background: var(--paper);
+  border-top: 4px solid var(--c);
+  border-bottom: 4px solid var(--c);
+  width: 100%;
+  padding: 4px 20px 8px;
   text-align: center;
-  animation: bannerIn 0.35s cubic-bezier(.2, 1.6, .4, 1);
+  transform: rotate(-2deg);
+  clip-path: polygon(0 6%, 4% 0, 9% 5%, 15% 0, 22% 6%, 30% 1%, 38% 5%, 46% 0, 55% 6%, 63% 1%, 71% 5%, 80% 0, 88% 6%, 95% 1%, 100% 5%, 100% 95%, 96% 100%, 90% 94%, 82% 100%, 75% 95%, 66% 100%, 58% 94%, 49% 100%, 41% 95%, 33% 100%, 25% 94%, 17% 100%, 10% 95%, 4% 100%, 0 94%);
+  animation: stripIn 0.35s cubic-bezier(.2, 1.4, .4, 1);
 }
-.banner-title { font-family: Lalezar, Cairo; font-size: clamp(26px, 8vh, 46px); color: #fff; -webkit-text-stroke: 1.5px #000; text-shadow: 0 3px 0 #000; }
-.banner-sub { font-weight: 900; font-size: 16px; color: #fff; text-shadow: 0 2px 0 #000; }
+.banner-title { font-family: var(--ruqaa); font-weight: 700; font-size: clamp(30px, 9vh, 52px); color: var(--c); line-height: 1.3; }
+.banner-sub { font-weight: 700; font-size: 15px; }
 
 /* ===== نهاية الماتش ===== */
-.stats { display: flex; gap: 10px; direction: ltr; justify-content: center; }
+.over-card { padding: 12px 20px 16px; display: flex; flex-direction: column; gap: 12px; align-items: center; transform: rotate(0.6deg); max-height: 100%; overflow: auto; }
+.over-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.over-actions .tkt { font-size: 20px; }
+.stats { display: flex; gap: 14px; direction: ltr; justify-content: center; }
 .stats .col {
   direction: rtl;
-  background: rgba(255, 255, 255, 0.06);
-  border-top: 4px solid var(--c);
-  border-radius: 10px;
-  padding: 4px 10px;
-  min-width: 150px;
-  text-align: right;
+  background: #fffaf0;
+  border: 2px solid var(--ink);
+  border-top: 6px solid var(--c);
+  padding: 4px 12px 6px;
+  min-width: 160px;
   font-size: 13px;
+  position: relative;
 }
-.stats .col .h { font-family: Lalezar, Cairo; font-size: 16px; }
+.stats .col .h { font-family: var(--display); font-size: 17px; }
+.stats .col .win {
+  position: absolute;
+  top: -12px;
+  left: -10px;
+  font-family: var(--ruqaa);
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--red);
+  border: 2px solid var(--red);
+  border-radius: 4px;
+  padding: 0 6px 2px;
+  background: #fffaf0;
+  transform: rotate(-8deg);
+}
 .stats .col .r { display: flex; justify-content: space-between; gap: 10px; }
 .stats .col .r .n { direction: ltr; font-weight: 700; }
-.stats .mvp { color: #ffd166; }
+.stats .mvp .n { color: var(--red); }
+.stats .mvp .n::after { content: " • نجم الماتش"; font-size: 10px; color: #6d604a; direction: rtl; }
 
 /* ===== لف الموبايل ===== */
 .rotate {
   position: absolute;
   inset: 0;
   z-index: 50;
-  background: #14202c;
+  background: var(--paper);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 24px;
+  gap: 26px;
   text-align: center;
   padding: 20px;
 }
-.rotate-text { font-family: Lalezar, Cairo; font-size: 26px; color: #ffd166; }
+.rotate-text { font-family: var(--ruqaa); font-weight: 700; font-size: 32px; color: var(--red); }
 .phone-icon {
-  width: 60px;
-  height: 100px;
-  border: 5px solid #fff;
+  width: 58px;
+  height: 98px;
+  border: 5px solid var(--ink);
   border-radius: 12px;
   animation: rotatePhone 1.8s ease-in-out infinite;
 }
 
-@keyframes pop { from { transform: scale(0.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
-@keyframes bannerIn { from { transform: scale(0.4) rotate(-6deg); opacity: 0; } to { transform: scale(1) rotate(0); opacity: 1; } }
-@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+@keyframes stripIn { from { transform: rotate(-2deg) scaleX(0.2); opacity: 0; } to { transform: rotate(-2deg) scaleX(1); opacity: 1; } }
+@keyframes nudge { 0%, 100% { transform: translateX(-50%) rotate(-1.5deg); } 50% { transform: translateX(-46%) rotate(-1.5deg); } }
 @keyframes rotatePhone { 0%, 20% { transform: rotate(0); } 50%, 80% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
 
 /* شاشات قصيرة (موبايل بالعرض) */
 @media (max-height: 440px) {
-  .menu-card { padding: 8px 16px 12px; gap: 7px; }
-  .btn { font-size: 17px; }
-  .btn.big { font-size: 22px; padding: 5px 22px 3px; }
-  .setup-card { padding: 6px 10px 10px; gap: 6px; }
-  .setup-title { font-size: 21px; }
-  .seg button { font-size: 16px; padding: 2px 10px 0; }
+  .sheet { padding: 5px 12px 8px; gap: 5px; }
+  .sheet-title { font-size: 22px; }
+  .tabs button { font-size: 14px; padding: 2px 10px 4px; }
+  .stepper button { width: 26px; height: 26px; font-size: 17px; }
+  .stepper b { font-size: 20px; }
+  .teams { gap: 14px; padding-top: 8px; }
+  .poster { padding: 5px 8px 7px; gap: 5px; }
+  .team-name-input { font-size: 15px; width: 120px; }
   .slot { width: 62px; }
-  .slot canvas { width: 54px; height: 56px; }
+  .slot canvas { width: 54px; height: 58px; }
   .slot .nm { font-size: 12px; }
-  .team-name { font-size: 16px; }
   .swatch { width: 19px; height: 19px; }
-  .picker-grid { grid-template-columns: repeat(8, 70px); }
+  .stamp { font-size: 26px; padding: 5px 24px 9px; margin-top: -4px; }
+  .picker-grid { grid-template-columns: repeat(8, 70px); gap: 7px; }
   .picker-grid .slot { width: 70px; }
   .picker-grid .slot canvas { width: 62px; height: 64px; }
-  .wbtn { width: 46px; height: 46px; }
-  .icon-btn { width: 30px; height: 30px; font-size: 13px; }
+  .wbtn { width: 44px; height: 44px; }
+  .round-btn { width: 30px; height: 30px; }
+  .round-btn svg { width: 14px; height: 14px; }
   .turn-chip { font-size: 14px; }
-  .how-card ul { font-size: 13px; line-height: 1.5; }
+  .how-card ol { font-size: 13px; line-height: 1.55; }
+  .tkt { font-size: 18px; padding-top: 2px; padding-bottom: 4px; }
 }
 @media (max-width: 700px) and (max-height: 440px) {
   .picker-grid { grid-template-columns: repeat(4, 70px); }

@@ -1,8 +1,10 @@
 // منطق اللعبة: الماتش، الأدوار، الرمي، الفيزياء، الضرر، والرسم
 import {
-  WORLD, BUILD, PHYS, WEAPONS, MAX_HP, CHAR_BY_ID, CHARACTERS, TEAM_COLORS, slabTop,
+  WORLD, PHYS, WEAPONS, MAX_HP, CHAR_BY_ID, CHARACTERS, TEAM_COLORS, SIDE_ACCENT,
 } from './config.js';
-import { drawFar, drawAnimated, drawBuildings, drawForeground, getColliders } from './art/map.js';
+import {
+  drawFar, drawAnimated, drawBuildings, drawForeground, getColliders, makeLayout, slotX, floorY,
+} from './art/map.js';
 import { drawCharacter } from './art/characters.js';
 import { drawWeapon, star } from './art/weapons.js';
 import { clamp, lerp, circle, ellipse, rr, rgba } from './art/util.js';
@@ -13,11 +15,20 @@ const PI = Math.PI;
 const AIM_MIN = -75 * PI / 180; // أقصى زاوية لفوق
 const AIM_MAX = 35 * PI / 180;  // أقصى زاوية لتحت
 const KO_TIME = 1.4;
+const PROP_LIFE = 6;      // السلاح اللي وقع بيفضل الثواني دي
+const PROP_FADE = 1.2;    // وبعدها بيختفي تدريجي
+const SLIPPER_COLORS = ['#1e88e5', '#e53935', '#43a047', '#fdd835', '#ec407a', '#8e24aa', '#fb8c00', '#37474f', '#00acc1'];
 
-const SLOT_X = {
-  L: { back: BUILD.WALL + 48, front: BUILD.EDGE - 32 },
-  R: { back: BUILD.MIRROR - (BUILD.WALL + 48), front: BUILD.MIRROR - (BUILD.EDGE - 32) },
-};
+function nextSlipperColor(prev) {
+  const opts = SLIPPER_COLORS.filter(c => c !== prev);
+  return opts[Math.floor(Math.random() * opts.length)];
+}
+
+export function defaultTeamName(colorIdx, i) {
+  const c = TEAM_COLORS[colorIdx];
+  if (!c || !c.hex) return i === 0 ? 'الفريق الأول' : 'الفريق التاني';
+  return `الفريق ${c.name}`;
+}
 
 function shuffle(a) {
   const arr = a.slice();
@@ -52,7 +63,8 @@ export class Game {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.hooks = hooks;
-    this.colliders = getColliders();
+    this.layout = makeLayout('alex');
+    this.colliders = getColliders(this.layout);
     this.t = 0;
     this.phase = 'demo';
     this.paused = false;
@@ -66,6 +78,7 @@ export class Game {
     this.flashT = 0;
     this.aim = null;
     this.weapon = 'slipper';
+    this.slipperColor = SLIPPER_COLORS[0];
     this.layers = {};
     this.turnCount = 0;
     this.resize();
@@ -102,9 +115,9 @@ export class Game {
   }
 
   buildLayers() {
-    drawFar(this.layerCanvas('far'), this.vr);
-    drawBuildings(this.layerCanvas('build'), this.vr);
-    drawForeground(this.layerCanvas('fore'));
+    drawFar(this.layerCanvas('far'), this.vr, this.layout);
+    drawBuildings(this.layerCanvas('build'), this.vr, this.layout);
+    drawForeground(this.layerCanvas('fore'), this.layout);
   }
 
   worldTransform(ctx, sx = 0, sy = 0) {
@@ -120,11 +133,11 @@ export class Game {
   px(n) { return n / this.scale; }
 
   // ===== ديمو للقائمة =====
-  setupDemo() {
+  setupDemo(map = 'alex') {
     const ids = shuffle(CHARACTERS.map(c => c.id));
     this.startMatch({
-      size: 3, players: 2,
-      teams: [{ color: 0, roster: ids.slice(0, 3) }, { color: 1, roster: ids.slice(3, 6) }],
+      size: 3, players: 2, map,
+      teams: [{ color: 0, roster: ids.slice(0, 3) }, { color: 0, roster: ids.slice(3, 6) }],
     }, true);
   }
 
@@ -135,14 +148,19 @@ export class Game {
   startMatch(cfg, demo = false) {
     this.cfg = cfg;
     this.demo = demo;
+    this.layout = makeLayout(cfg.map || 'alex');
+    this.colliders = getColliders(this.layout);
+    if (this.layers.far) this.buildLayers();
     this.projectiles = []; this.particles = []; this.decals = []; this.props = []; this.floaters = [];
     this.aim = null;
     this.turnCount = 0;
     this.teams = cfg.teams.map((t, i) => ({
       idx: i,
       side: i === 0 ? 'L' : 'R',
-      color: TEAM_COLORS[t.color].hex,
-      colorName: TEAM_COLORS[t.color].name,
+      outfit: TEAM_COLORS[t.color]?.hex || null,       // null = اللبس الأصلي
+      color: TEAM_COLORS[t.color]?.hex || SIDE_ACCENT[i],
+      colorName: TEAM_COLORS[t.color]?.name || '',
+      name: (t.name || '').trim() || defaultTeamName(t.color, i),
       ptr: -1,
       players: [],
     }));
@@ -163,12 +181,12 @@ export class Game {
       tcfg.roster.slice(0, n).forEach((id, i) => {
         const def = CHAR_BY_ID[id] || CHARACTERS[0];
         const spot = order[i];
-        const x = SLOT_X[team.side][spot.slot];
+        const x = slotX(this.layout, team.side, spot.floor, spot.slot);
         const ammo = {};
         for (const [k, w] of Object.entries(WEAPONS)) ammo[k] = w.ammo;
         this.chars.push({
           def, team: ti, side: team.side, facing: team.side === 'L' ? 1 : -1,
-          floor: spot.floor, slot: spot.slot, x, tx: x, y: slabTop(spot.floor),
+          floor: spot.floor, slot: spot.slot, x, tx: x, y: floorY(this.layout, team.side, spot.floor),
           hp: MAX_HP, alive: true, koT: 0, gone: false, hitT: 0, throwT: 1,
           stains: { egg: 0, wet: 0 }, ammo,
           player: team.players.length ? team.players[i % team.players.length] : ti,
@@ -201,6 +219,7 @@ export class Game {
     this.turnCount++;
     this.arrangeBalcony(this.active);
     this.weapon = 'slipper';
+    this.slipperColor = nextSlipperColor(this.slipperColor);
     this.aim = null;
     this.phase = 'banner';
     this.phaseT = 0;
@@ -214,10 +233,10 @@ export class Game {
     const other = this.chars.find(o => o !== c && o.alive && o.team === c.team && o.floor === c.floor);
     if (other && other.slot === 'front') {
       other.slot = 'back';
-      other.tx = SLOT_X[other.side].back;
+      other.tx = slotX(this.layout, other.side, other.floor, 'back');
     }
     c.slot = 'front';
-    c.tx = SLOT_X[c.side].front;
+    c.tx = slotX(this.layout, c.side, c.floor, 'front');
   }
 
   // ===== الأسلحة =====
@@ -299,6 +318,7 @@ export class Game {
     this.projectiles.push({
       type, x: sp.x, y: sp.y, vx: v.vx, vy: v.vy, r: w.r,
       rot: 0, w: w.spin * c.facing * (0.6 + power * 0.6),
+      color: type === 'slipper' ? this.slipperColor : undefined,
       team: c.team, owner: c, ownSide: c.side, hit: new Set(), age: 0, restT: 0,
       done: false, debris: false, impacts: 0, fuse: null, sndT: 0,
     });
@@ -321,11 +341,14 @@ export class Game {
     let x = sp.x, y = sp.y, vx = v.vx, vy = v.vy;
     const pts = [];
     const h = 1 / 240;
-    const total = 0.5;
+    const total = 0.42;                 // أقصى وقت للمسار
+    const maxDX = 240;                  // أقصى مسافة بالعرض (أقل من نص المسافة للخصم)
+    const x0 = x;
     for (let i = 0; i < total / h; i++) {
       vy += PHYS.GRAVITY * h;
       x += vx * h;
       y += vy * h;
+      if (Math.abs(x - x0) > maxDX) break;
       if (i % 6 === 0) pts.push({ x, y });
       if (y + r > G) break;
       let hit = false;
@@ -367,6 +390,8 @@ export class Game {
     this.updateParticles(dt);
     for (const f of this.floaters) { f.life -= dt; f.y += f.vy * dt; f.vy *= 0.96; }
     this.floaters = this.floaters.filter(f => f.life > 0);
+    for (const pr of this.props) pr.age += dt;
+    this.props = this.props.filter(pr => pr.age < PROP_LIFE + PROP_FADE);
     for (const d of this.decals) if (d.fade) d.life -= dt;
     this.decals = this.decals.filter(d => !d.fade || d.life > 0);
     this.shakeT = Math.max(0, this.shakeT - dt);
@@ -512,7 +537,7 @@ export class Game {
   settle(p) {
     p.done = true;
     if (p.type === 'shell') return;
-    this.props.push({ type: p.type, x: p.x, y: p.y, rot: p.rot, spilled: p.spilled });
+    this.props.push({ type: p.type, x: p.x, y: p.y, rot: p.rot, spilled: p.spilled, color: p.color, age: 0 });
     if (this.props.length > 24) this.props.shift();
   }
 
@@ -728,18 +753,21 @@ export class Game {
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     ctx.drawImage(this.layers.far, sx * this.dpr, sy * this.dpr);
     this.worldTransform(ctx, sx, sy);
-    drawAnimated(ctx, this.vr, this.t);
+    drawAnimated(ctx, this.vr, this.t, this.layout);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(this.layers.build, sx * this.dpr, sy * this.dpr);
     this.worldTransform(ctx, sx, sy);
 
     this.drawDecals(ctx);
     for (const pr of this.props) {
-      drawWeapon(ctx, pr.type, pr.x, pr.y, pr.rot, 1, { noWater: pr.spilled });
+      const fade = clamp(1 - (pr.age - PROP_LIFE) / PROP_FADE, 0, 1);
+      if (fade < 1) { ctx.save(); ctx.globalAlpha = fade; }
+      drawWeapon(ctx, pr.type, pr.x, pr.y, pr.rot, 1, { noWater: pr.spilled, color: pr.color });
+      if (fade < 1) ctx.restore();
     }
     this.drawChars(ctx);
     for (const p of this.projectiles) {
-      drawWeapon(ctx, p.type, p.x, p.y, p.rot, 1, { lit: p.type === 'tnt', t: this.t, noWater: p.spilled });
+      drawWeapon(ctx, p.type, p.x, p.y, p.rot, 1, { lit: p.type === 'tnt', t: this.t, noWater: p.spilled, color: p.color });
     }
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -801,6 +829,7 @@ export class Game {
         aimAngle: this.aim ? this.aim.angle : -0.25,
         pull: this.aim ? this.aim.power : 0,
         weapon: this.phase === 'aim' ? this.weapon : null,
+        weaponColor: this.weapon === 'slipper' ? this.slipperColor : undefined,
       };
     }
     if (c.throwT < 1) return { pose: 'throw', aimAngle: c.aimAngle || 0 };
@@ -820,7 +849,7 @@ export class Game {
         x += Math.sin(k * 10) * 6;
       }
       drawCharacter(ctx, c.def, {
-        x, y, color: this.teams[c.team].color, facing: c.facing, t: this.t, seed: c.seed,
+        x, y, color: this.teams[c.team].outfit || c.def.outfitColor, facing: c.facing, t: this.t, seed: c.seed,
         hp: c.hp, hitT: c.hitT, throwT: c.throwT, stains: c.stains, ko: !c.alive, ...pose,
       });
       ctx.restore();
@@ -852,7 +881,7 @@ export class Game {
       const fs = Math.max(14, this.px(11));
       const y = a.y;
       if (!this.aim) {
-        ctx.font = `${fs}px Lalezar, Cairo, sans-serif`;
+        ctx.font = `700 ${fs}px "Marhey", sans-serif`;
         ctx.direction = 'ltr';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'bottom';
@@ -885,11 +914,13 @@ export class Game {
     const n = pts.length;
     const r0 = Math.max(4, this.px(3.2));
     pts.forEach((p, i) => {
-      const k = 1 - i / Math.max(1, n);
-      ctx.fillStyle = `rgba(255,255,255,${0.35 + 0.6 * k})`;
+      // النقط بتبهت وتصغر لحد ما تختفي
+      const k = Math.pow(1 - i / Math.max(1, n), 1.4);
+      if (k < 0.04) return;
+      ctx.fillStyle = `rgba(255,255,255,${0.95 * k})`;
       ctx.strokeStyle = `rgba(0,0,0,${0.35 * k})`;
       ctx.lineWidth = 1.5;
-      circle(ctx, p.x, p.y, r0 * (0.55 + 0.45 * k));
+      circle(ctx, p.x, p.y, r0 * (0.35 + 0.65 * k));
       ctx.fill();
       ctx.stroke();
     });
@@ -909,7 +940,7 @@ export class Game {
     ctx.arc(cx, cy, R, PI * 0.75, PI * 0.75 + PI * 1.5 * pw);
     ctx.stroke();
     const fs = Math.max(13, this.px(11));
-    ctx.font = `${fs}px Lalezar, Cairo, sans-serif`;
+    ctx.font = `700 ${fs}px "Marhey", sans-serif`;
     ctx.direction = 'ltr';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -985,7 +1016,7 @@ export class Game {
       ctx.translate(f.x, f.y);
       if (f.rot) ctx.rotate(f.rot);
       ctx.globalAlpha = Math.min(1, k * 2);
-      ctx.font = `${fs}px Lalezar, Cairo, sans-serif`;
+      ctx.font = `${fs}px "Rakkas", "Marhey", sans-serif`;
       ctx.direction = f.dmg ? 'ltr' : 'rtl';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';

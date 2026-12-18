@@ -1,0 +1,85 @@
+/* aref-ruqaa-arabic-400-normal */
+@font-face {
+  font-family: 'Aref Ruqaa';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(./aref-ruqaa-arabic-400-normal.woff2) format('woff2');
+}/* aref-ruqaa-latin-400-normal */
+@font-face {
+  font-family: 'Aref Ruqaa';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(./aref-ruqaa-latin-400-normal.woff2) format('woff2');
+}/* aref-ruqaa-arabic-700-normal */
+@font-face {
+  font-family: 'Aref Ruqaa';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url(./aref-ruqaa-arabic-700-normal.woff2) format('woff2');
+}/* aref-ruqaa-latin-700-normal */
+@font-face {
+  font-family: 'Aref Ruqaa';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url(./aref-ruqaa-latin-700-normal.woff2) format('woff2');
+}/* rakkas-arabic-400-normal */
+@font-face {
+  font-family: 'Rakkas';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(./rakkas-arabic-400-normal.woff2) format('woff2');
+}/* rakkas-latin-400-normal */
+@font-face {
+  font-family: 'Rakkas';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(./rakkas-latin-400-normal.woff2) format('woff2');
+}/* marhey-arabic-400-normal */
+@font-face {
+  font-family: 'Marhey';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(./marhey-arabic-400-normal.woff2) format('woff2');
+}/* marhey-latin-400-normal */
+@font-face {
+  font-family: 'Marhey';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(./marhey-latin-400-normal.woff2) format('woff2');
+}/* marhey-arabic-600-normal */
+@font-face {
+  font-family: 'Marhey';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url(./marhey-arabic-600-normal.woff2) format('woff2');
+}/* marhey-latin-600-normal */
+@font-face {
+  font-family: 'Marhey';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url(./marhey-latin-600-normal.woff2) format('woff2');
+}/* marhey-arabic-700-normal */
+@font-face {
+  font-family: 'Marhey';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url(./marhey-arabic-700-normal.woff2) format('woff2');
+}/* marhey-latin-700-normal */
+@font-face {
+  font-family: 'Marhey';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url(./marhey-latin-700-normal.woff2) format('woff2');
+}

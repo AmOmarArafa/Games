@@ -3,30 +3,49 @@ import { CHARACTERS, CHAR_BY_ID, TEAM_COLORS, WEAPONS, WEAPON_ORDER, MAX_HP } fr
 import { drawPortrait } from './art/characters.js';
 import { drawWeapon } from './art/weapons.js';
 import { sfx, setMuted, isMuted, unlockAudio } from './audio.js';
+import { defaultTeamName } from './game.js';
+
+// أيقونات مرسومة (بدل الإيموجي)
+const SVG = (d, extra = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" ${extra}>${d}</svg>`;
+export const ICON = {
+  pause: SVG('<path d="M8 5v14M16 5v14"/>'),
+  full: SVG('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),
+  back: SVG('<path d="M9 5l7 7-7 7"/>'),
+  dice: SVG('<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.2" fill="currentColor"/><circle cx="15" cy="15" r="1.2" fill="currentColor"/><circle cx="15" cy="9" r="1.2" fill="currentColor"/><circle cx="9" cy="15" r="1.2" fill="currentColor"/>'),
+  pen: SVG('<path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/>', 'class="pen"'),
+  sound: SVG('<path d="M4 10v4h4l5 4V6L8 10z"/><path d="M17 9c1.5 1.5 1.5 4.5 0 6"/>'),
+  mute: SVG('<path d="M4 10v4h4l5 4V6L8 10z"/><path d="M17 9l4 6M21 9l-4 6"/>'),
+};
+
 
 const $ = (id) => document.getElementById(id);
 const AR = (n) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
+const esc = (str) => String(str).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const show = (el) => el.classList.remove('hidden');
 const hide = (el) => el.classList.add('hidden');
 
+const STORE = 'bb_setup2';
 const DEFAULT_SETUP = {
   size: 2,
   players: 2,
+  map: 'alex',
   teams: [
-    { color: 0, roster: ['omar', 'judy', 'youssef', 'aly'] },
-    { color: 1, roster: ['dina', 'alaa', 'hamo', 'sarah'] },
+    { color: 0, name: '', roster: ['omar', 'judy', 'youssef', 'aly'] },
+    { color: 0, name: '', roster: ['dina', 'alaa', 'hamo', 'sarah'] },
   ],
 };
 
 function loadSetup() {
   try {
-    const s = JSON.parse(localStorage.getItem('bb_setup'));
+    const s = JSON.parse(localStorage.getItem(STORE));
     if (s && s.teams?.length === 2 && [2, 3, 4].includes(s.size)) {
       s.teams.forEach((t) => {
         t.roster = t.roster.filter((id) => CHAR_BY_ID[id]);
         while (t.roster.length < 4) t.roster.push(CHARACTERS[t.roster.length].id);
         if (!(t.color >= 0 && t.color < TEAM_COLORS.length)) t.color = 0;
+        t.name = typeof t.name === 'string' ? t.name.slice(0, 18) : '';
       });
+      if (!['alex', 'cairo'].includes(s.map)) s.map = 'alex';
       return s;
     }
   } catch (e) { /* تجاهل */ }
@@ -34,7 +53,7 @@ function loadSetup() {
 }
 
 function saveSetup(s) {
-  try { localStorage.setItem('bb_setup', JSON.stringify(s)); } catch (e) { /* تجاهل */ }
+  try { localStorage.setItem(STORE, JSON.stringify(s)); } catch (e) { /* تجاهل */ }
 }
 
 // توزيع اللاعبين: لاعب 1 للفريق الأول، لاعب 2 للتاني، وهكذا
@@ -83,13 +102,17 @@ export function createUI(game) {
     icons[w] = c.toDataURL();
   }
 
+  document.querySelectorAll('[data-icon]').forEach((el) => {
+    el.insertAdjacentHTML('afterbegin', ICON[el.dataset.icon] || '');
+  });
   if (!fullscreenSupported()) document.querySelectorAll('.fs-only').forEach((b) => hide(b));
+  game.setupDemo(setup.map);
 
   // ===== الصوت =====
   function muteLabel() {
-    const txt = isMuted() ? '🔇 الصوت مقفول' : '🔊 الصوت شغال';
-    $('btnMute').textContent = txt;
-    $('btnMute2').textContent = txt;
+    const html = isMuted() ? `${ICON.mute}الصوت مقفول` : `${ICON.sound}الصوت شغال`;
+    $('btnMute').innerHTML = html;
+    $('btnMute2').innerHTML = html;
   }
   function toggleMute() {
     setMuted(!isMuted());
@@ -115,6 +138,16 @@ export function createUI(game) {
 
   $('btnBack').onclick = () => { sfx.click(); hide($('setup')); show($('menu')); };
 
+  $('mapSeg').querySelectorAll('button').forEach((b) => {
+    b.onclick = () => {
+      sfx.click();
+      if (setup.map === b.dataset.map) return;
+      setup.map = b.dataset.map;
+      game.setupDemo(setup.map);
+      renderSetup();
+    };
+  });
+
   $('modeSeg').querySelectorAll('button').forEach((b) => {
     b.onclick = () => {
       sfx.click();
@@ -128,6 +161,7 @@ export function createUI(game) {
 
   function renderSetup() {
     $('modeSeg').querySelectorAll('button').forEach((b) => b.classList.toggle('on', +b.dataset.size === setup.size));
+    $('mapSeg').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.map === setup.map));
     $('plCount').textContent = AR(setup.players);
     [0, 1].forEach((ti) => renderTeamSetup(ti));
     saveSetup(setup);
@@ -138,15 +172,33 @@ export function createUI(game) {
     const t = setup.teams[ti];
     const other = setup.teams[1 - ti];
     const col = TEAM_COLORS[t.color];
-    el.style.setProperty('--c', col.hex);
+    const accent = col.hex || (ti === 0 ? '#d4432c' : '#16707a');
+    el.style.setProperty('--c', accent);
     el.innerHTML = '';
 
     const head = document.createElement('div');
     head.className = 'team-head';
-    head.innerHTML = `<span class="team-name">الفريق ${col.name}</span><span class="team-side">${ti === 0 ? 'العمارة الشمال' : 'العمارة اليمين'}</span>`;
+    // اسم الفريق (ينفع يتغير)
+    const nameInput = document.createElement('input');
+    nameInput.className = 'team-name-input';
+    nameInput.type = 'text';
+    nameInput.maxLength = 18;
+    nameInput.dir = 'auto';
+    nameInput.value = t.name || '';
+    nameInput.placeholder = defaultTeamName(t.color, ti);
+    nameInput.setAttribute('aria-label', 'اسم الفريق');
+    nameInput.oninput = () => { t.name = nameInput.value; saveSetup(setup); };
+    nameInput.onkeydown = (e) => { if (e.key === 'Enter') nameInput.blur(); };
+    const penWrap = document.createElement('span');
+    penWrap.innerHTML = ICON.pen;
+    const pen = penWrap.firstChild;
+    const side = document.createElement('span');
+    side.className = 'team-side';
+    side.textContent = ti === 0 ? 'العمارة الشمال' : 'العمارة اليمين';
+    head.append(pen, nameInput, side);
     const rnd = document.createElement('button');
-    rnd.className = 'btn small ghost';
-    rnd.textContent = '🎲 عشوائي';
+    rnd.className = 'mini';
+    rnd.innerHTML = `${ICON.dice}عشوائي`;
     rnd.onclick = () => {
       sfx.click();
       const ids = CHARACTERS.map((c) => c.id).sort(() => Math.random() - 0.5);
@@ -160,13 +212,16 @@ export function createUI(game) {
     sw.className = 'swatches';
     TEAM_COLORS.forEach((c, ci) => {
       const b = document.createElement('button');
-      b.className = 'swatch' + (ci === t.color ? ' on' : '') + (ci === other.color ? ' taken' : '');
-      b.style.background = c.hex;
-      b.title = c.name;
-      b.setAttribute('aria-label', `لون ${c.name}`);
+      const isOrig = !c.hex;
+      b.className = 'swatch' + (isOrig ? ' orig' : '') + (ci === t.color ? ' on' : '')
+        + (!isOrig && ci === other.color ? ' taken' : '');
+      if (isOrig) b.textContent = 'لبسهم الأصلي';
+      else b.style.background = c.hex;
+      b.title = isOrig ? 'كل واحد بلبسه زي الصورة' : c.name;
+      b.setAttribute('aria-label', isOrig ? 'لبسهم الأصلي' : `لون ${c.name}`);
       b.onclick = () => {
         sfx.click();
-        if (ci === other.color) other.color = t.color; // تبديل الألوان
+        if (!isOrig && ci === other.color) other.color = t.color; // تبديل الألوان
         t.color = ci;
         renderSetup();
       };
@@ -191,7 +246,7 @@ export function createUI(game) {
       b.append(nm, pl);
       b.onclick = () => { sfx.click(); openPicker(ti, i); };
       slots.appendChild(b);
-      requestAnimationFrame(() => drawPortrait(cv, def, col.hex));
+      requestAnimationFrame(() => drawPortrait(cv, def, col.hex || def.outfitColor));
     }
     el.appendChild(slots);
   }
@@ -199,7 +254,7 @@ export function createUI(game) {
   function openPicker(ti, i) {
     picking = { ti, i };
     const col = TEAM_COLORS[setup.teams[ti].color];
-    $('pickerTitle').textContent = `اختار شخصية — الفريق ${col.name}`;
+    $('pickerTitle').textContent = `اختار شخصية لـ${(setup.teams[ti].name || '').trim() || defaultTeamName(setup.teams[ti].color, ti)}`;
     const grid = $('pickerGrid');
     grid.innerHTML = '';
     show($('picker'));
@@ -218,7 +273,7 @@ export function createUI(game) {
         renderSetup();
       };
       grid.appendChild(b);
-      requestAnimationFrame(() => drawPortrait(cv, def, col.hex));
+      requestAnimationFrame(() => drawPortrait(cv, def, col.hex || def.outfitColor));
     });
   }
   $('pickerClose').onclick = () => { sfx.click(); hide($('picker')); };
@@ -240,7 +295,8 @@ export function createUI(game) {
     game.startMatch({
       size: setup.size,
       players: setup.players,
-      teams: setup.teams.map((t) => ({ color: t.color, roster: t.roster.slice(0, setup.size) })),
+      map: setup.map,
+      teams: setup.teams.map((t) => ({ color: t.color, name: t.name, roster: t.roster.slice(0, setup.size) })),
     });
   }
 
@@ -262,13 +318,13 @@ export function createUI(game) {
     hide($('hud'));
     hide($('banner'));
     game.paused = false;
-    game.setupDemo();
+    game.setupDemo(setup.map);
     show($('menu'));
   }
 
   // ===== نهاية الماتش =====
   $('btnAgain').onclick = () => { sfx.click(); startMatch(); };
-  $('btnSetup').onclick = () => { sfx.click(); hide($('over')); hide($('hud')); game.setupDemo(); openSetup(); };
+  $('btnSetup').onclick = () => { sfx.click(); hide($('over')); hide($('hud')); game.setupDemo(setup.map); openSetup(); };
   $('btnMenu').onclick = () => { sfx.click(); toMenu(); };
 
   // ===== واجهة اللعب =====
@@ -284,7 +340,8 @@ export function createUI(game) {
         const cls = ['row', !c.alive ? 'out' : '', c === game.active && game.phase !== 'over' ? 'act' : ''].join(' ');
         return `<div class="${cls}"><span class="n">${c.def.name}</span><div class="bar"><i style="width:${k * 100}%;background:${color}"></i></div></div>`;
       }).join('');
-      el.innerHTML = `<div class="tt">الفريق ${team.colorName} <small>(${AR(game.aliveCount(ti))})</small></div>${rows}`;
+      el.innerHTML = `<div class="tt"><span class="tn"></span> <small>(${AR(game.aliveCount(ti))})</small></div>${rows}`;
+      el.querySelector('.tn').textContent = team.name;
     });
   }
 
@@ -323,10 +380,10 @@ export function createUI(game) {
     const team = game.teams[a.team];
     const banner = $('banner');
     banner.style.setProperty('--c', team.color);
-    $('bannerTitle').textContent = `دور الفريق ${team.colorName}`;
+    $('bannerTitle').textContent = `دور ${team.name}`;
     $('bannerSub').textContent = `${a.def.name} • لاعب ${AR(a.player + 1)}`;
     show(banner);
-    const inner = banner.querySelector('.banner-inner');
+    const inner = banner.querySelector('.banner-strip');
     inner.style.animation = 'none';
     void inner.offsetWidth;
     inner.style.animation = '';
@@ -343,14 +400,14 @@ export function createUI(game) {
     $('weaponBar').innerHTML = '';
     $('wLabel').textContent = '';
     const team = g.teams[winner];
-    $('overTitle').textContent = `الفريق ${team.colorName} كسب! 🎉`;
+    $('overTitle').textContent = `${team.name} كسب!`;
     const all = g.chars;
     const mvp = all.reduce((m, c) => (c.dmgDealt > (m?.dmgDealt ?? -1) ? c : m), null);
     $('overStats').innerHTML = [0, 1].map((ti) => {
       const t = g.teams[ti];
       const rows = g.teamChars(ti).map((c) =>
-        `<div class="r ${c === mvp ? 'mvp' : ''}"><span class="n">${c === mvp ? '⭐ ' : ''}${c.def.name}</span><span>ضرر ${AR(c.dmgDealt)}</span></div>`).join('');
-      return `<div class="col" style="--c:${t.color}"><div class="h">الفريق ${t.colorName}${ti === winner ? ' 🏆' : ''}</div>${rows}</div>`;
+        `<div class="r ${c === mvp ? 'mvp' : ''}"><span class="n">${c.def.name}</span><span>ضرر ${AR(c.dmgDealt)}</span></div>`).join('');
+      return `<div class="col" style="--c:${t.color}">${ti === winner ? '<span class="win">كسبانين</span>' : ''}<div class="h">${esc(t.name)}</div>${rows}</div>`;
     }).join('');
     setTimeout(() => show($('over')), 500);
   }

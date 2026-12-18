@@ -34,8 +34,11 @@ window.addEventListener('orientationchange', () => setTimeout(onResize, 200));
 if ('ResizeObserver' in window) new ResizeObserver(onResize).observe(canvas);
 checkOrientation();
 
-// إعادة رسم الخلفية بعد تحميل الخطوط (يافطات المحلات)
-if (document.fonts?.ready) document.fonts.ready.then(() => game.buildLayers());
+// تحميل الخطوط اللي بتترسم على الكانفاس، وبعدين إعادة رسم الخلفية (يافطات المحلات)
+if (document.fonts?.load) {
+  Promise.all(['700 22px "Aref Ruqaa"', '24px "Rakkas"', '700 14px "Marhey"'].map((f) => document.fonts.load(f).catch(() => {})))
+    .then(() => game.buildLayers());
+}
 
 // ===== اللمس والماوس =====
 let activePointer = null;
@@ -71,6 +74,7 @@ document.addEventListener('gesturestart', (e) => e.preventDefault());
 
 // ===== الكيبورد (للكمبيوتر) =====
 window.addEventListener('keydown', (e) => {
+  if (e.target instanceof HTMLInputElement) return;
   if (e.key === 'Escape') { ui.pause(); return; }
   const n = parseInt(e.key, 10);
   if (n >= 1 && n <= WEAPON_ORDER.length) game.selectWeapon(WEAPON_ORDER[n - 1]);
