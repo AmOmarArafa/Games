@@ -624,3 +624,66 @@ svg { display: block; }
 @media (max-width: 700px) and (max-height: 440px) {
   .picker-grid { grid-template-columns: repeat(4, 70px); }
 }
+
+/* ===== أونلاين ===== */
+.online-card { padding: 12px 22px 16px; display: flex; flex-direction: column; gap: 10px; align-items: stretch; min-width: min(360px, 92vw); max-height: 100%; overflow: auto; transform: rotate(-0.6deg); }
+.field { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+.field input, .code-input {
+  flex: 1;
+  font-family: var(--display);
+  font-size: 20px;
+  padding: 2px 8px 4px;
+  border: 0;
+  border-bottom: 2.5px dashed var(--ink);
+  background: transparent;
+  color: var(--ink);
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+  min-width: 0;
+}
+.field input:focus, .code-input:focus { border-bottom-style: solid; border-bottom-color: var(--red); }
+.code-input { letter-spacing: 6px; text-transform: uppercase; text-align: center; font-size: 24px; max-width: 150px; }
+.join-row { display: flex; gap: 10px; align-items: center; }
+.or { text-align: center; font-size: 13px; color: #6d604a; position: relative; }
+.status { min-height: 18px; font-size: 13px; font-weight: 700; color: var(--teal); }
+.status.bad { color: var(--red); }
+.online-card .mini { align-self: center; }
+.tkt:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.room-code { display: flex; align-items: baseline; gap: 8px; }
+.room-code span { font-size: 13px; color: #6d604a; font-weight: 700; }
+.room-code b { font-family: var(--display); font-size: 32px; letter-spacing: 4px; color: var(--red); font-weight: 400; }
+.lb-note { font-size: 13px; font-weight: 700; color: var(--teal); }
+#lobby .tabs button:disabled { cursor: default; }
+#lobby.guest .tabs button:not(.on) { opacity: 0.45; }
+.team-title { font-family: var(--display); font-size: 19px; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { font-size: 12px; font-weight: 700; padding: 1px 9px 3px; border: 2px solid var(--ink); border-radius: 12px; background: #fffaf0; }
+.chip.me { background: var(--mustard); }
+.chip.host::after { content: " • صاحب الأوضة"; font-size: 10px; color: #6d604a; }
+.chip.empty { opacity: 0.5; border-style: dashed; }
+.slot .pl { font-size: 10px; font-weight: 700; color: #6d604a; min-height: 12px; }
+.slot.mine { background: #fff3c4; }
+.slot:disabled { cursor: default; }
+.turn-chip small { margin-inline-start: 2px; }
+
+.toast {
+  position: absolute;
+  top: 18%;
+  left: 50%;
+  transform: translateX(-50%) rotate(-1deg);
+  z-index: 60;
+  background: var(--ink);
+  color: var(--paper);
+  padding: 6px 16px 8px;
+  border-radius: 3px;
+  font-weight: 700;
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.4);
+}
+
+@media (max-height: 440px) {
+  .room-code b { font-size: 24px; }
+  .team-title { font-size: 15px; }
+  .field input { font-size: 17px; }
+}

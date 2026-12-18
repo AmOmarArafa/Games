@@ -63,7 +63,7 @@
         <div class="menu-actions">
           <button id="btnPlay" class="tkt tkt-red">العب</button>
           <button id="btnHow" class="tkt tkt-teal">إزاي ألعب</button>
-          <button class="tkt tkt-off" disabled>أونلاين <small>لسه مش متاح</small></button>
+          <button id="btnOnline" class="tkt tkt-plain">أونلاين</button>
           <div class="menu-mini">
             <button id="btnMute" class="mini"></button>
             <button id="btnFull2" class="mini fs-only"><span data-icon="full"></span>شاشة كاملة</button>
@@ -71,6 +71,56 @@
         </div>
       </div>
     </div>
+
+    <!-- أونلاين -->
+    <div id="online" class="overlay modal hidden">
+      <div class="paper online-card">
+        <h2 class="paper-title">أونلاين</h2>
+        <label class="field">
+          <span>اسمك</span>
+          <input id="onName" maxlength="14" dir="auto" autocomplete="nickname" placeholder="اكتب اسمك">
+        </label>
+        <button id="onCreate" class="tkt tkt-red">اعمل أوضة</button>
+        <div class="or"><span>أو ادخل أوضة صاحبك</span></div>
+        <div class="join-row">
+          <input id="onCode" class="code-input" maxlength="4" placeholder="الكود" autocapitalize="characters" autocomplete="off" dir="ltr">
+          <button id="onJoin" class="tkt tkt-teal">ادخل</button>
+        </div>
+        <div id="onStatus" class="status"></div>
+        <button id="onBack" class="mini">رجوع</button>
+      </div>
+    </div>
+
+    <!-- الأوضة (اللوبي) -->
+    <div id="lobby" class="overlay hidden">
+      <div class="sheet">
+        <div class="sheet-top">
+          <button id="lbLeave" class="round-btn" aria-label="اخرج من الأوضة" data-icon="back"></button>
+          <div class="room-code"><span>كود الأوضة</span><b id="lbCode" dir="ltr"></b></div>
+          <button id="lbCopy" class="mini">انسخ اللينك</button>
+          <button id="lbShare" class="mini">شارك</button>
+          <div class="tabs" id="lbMap">
+            <button data-map="alex">إسكندرية</button>
+            <button data-map="cairo">القاهرة</button>
+          </div>
+        </div>
+        <div class="sheet-row">
+          <div class="tabs" id="lbMode">
+            <button data-size="2">٢ ضد ٢</button>
+            <button data-size="3">٣ ضد ٣</button>
+            <button data-size="4">٤ ضد ٤</button>
+          </div>
+          <div id="lbNote" class="lb-note"></div>
+        </div>
+        <div class="teams">
+          <div class="poster" id="lbA"></div>
+          <div class="poster" id="lbB"></div>
+        </div>
+        <button id="lbStart" class="stamp">يلا!</button>
+      </div>
+    </div>
+
+    <div id="toast" class="toast hidden"></div>
 
     <!-- إزاي ألعب -->
     <div id="how" class="overlay modal hidden">
@@ -139,6 +189,7 @@
       <div class="paper over-card">
         <h2 class="paper-title" id="overTitle"></h2>
         <div id="overStats" class="stats"></div>
+        <div id="overWait" class="lb-note hidden">مستنيين صاحب الأوضة…</div>
         <div class="over-actions">
           <button id="btnAgain" class="tkt tkt-red">ماتش تاني</button>
           <button id="btnSetup" class="tkt tkt-teal">غيّر الفرق</button>

@@ -1,6 +1,7 @@
 // تشغيل اللعبة: اللوب، المقاس، اللمس، والكيبورد
 import { Game } from './game.js';
 import { createUI } from './ui.js';
+import { createOnline } from './online.js';
 import { unlockAudio } from './audio.js';
 import { WEAPON_ORDER } from './config.js';
 
@@ -8,6 +9,8 @@ const canvas = document.getElementById('game');
 const rotateEl = document.getElementById('rotate');
 const game = new Game(canvas, {});
 const ui = createUI(game);
+const online = createOnline(game, ui);
+ui.setOnline(online);
 window.__game = game; // للتجربة من الكونسول
 
 // ===== المقاس والاتجاه =====
@@ -84,7 +87,7 @@ window.addEventListener('keydown', (e) => {
 
 // إيقاف تلقائي لما الصفحة تستخبى
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && !game.demo && game.phase !== 'over') ui.pause();
+  if (document.hidden && !game.demo && !game.net && game.phase !== 'over') ui.pause();
 });
 
 // ===== اللوب =====

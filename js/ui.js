@@ -84,7 +84,9 @@ export function createUI(game) {
   let hintSeen = false;
   try { hintSeen = localStorage.getItem('bb_hint') === '1'; } catch (e) { /* تجاهل */ }
   let picking = null;
+  let pickCb = null;
   let bannerTimer = null;
+  let online = null;
 
   // أيقونات الأسلحة
   const icons = {};
@@ -119,6 +121,7 @@ export function createUI(game) {
 
   // ===== القائمة =====
   $('btnPlay').onclick = () => { unlockAudio(); sfx.click(); hide($('menu')); openSetup(); };
+  $('btnOnline').onclick = () => { sfx.click(); online?.open(); };
   $('btnHow').onclick = () => { sfx.click(); show($('how')); };
   $('howClose').onclick = () => { sfx.click(); hide($('how')); };
   $('btnMute').onclick = toggleMute;
@@ -244,7 +247,16 @@ export function createUI(game) {
   function openPicker(ti, i) {
     picking = { ti, i };
     const col = TEAM_COLORS[setup.teams[ti].color];
-    $('pickerTitle').textContent = `اختار شخصية لـ${(setup.teams[ti].name || '').trim() || defaultTeamName(setup.teams[ti].color, ti)}`;
+    pickCharacter(
+      `اختار شخصية لـ${(setup.teams[ti].name || '').trim() || defaultTeamName(setup.teams[ti].color, ti)}`,
+      (def) => col.hex || def.outfitColor,
+      (id) => { setup.teams[picking.ti].roster[picking.i] = id; renderSetup(); },
+    );
+  }
+
+  function pickCharacter(title, colorFor, onPick) {
+    pickCb = onPick;
+    $('pickerTitle').textContent = title;
     const grid = $('pickerGrid');
     grid.innerHTML = '';
     show($('picker'));
@@ -258,12 +270,11 @@ export function createUI(game) {
       b.append(cv, nm);
       b.onclick = () => {
         sfx.click();
-        setup.teams[picking.ti].roster[picking.i] = def.id;
         hide($('picker'));
-        renderSetup();
+        pickCb?.(def.id);
       };
       grid.appendChild(b);
-      requestAnimationFrame(() => drawPortrait(cv, def, col.hex || def.outfitColor));
+      requestAnimationFrame(() => drawPortrait(cv, def, colorFor(def)));
     });
   }
   $('pickerClose').onclick = () => { sfx.click(); hide($('picker')); };
@@ -294,8 +305,12 @@ export function createUI(game) {
   // ===== إيقاف مؤقت =====
   function pause() {
     if (game.demo || game.phase === 'over') return;
-    game.paused = true;
+    const on = !!game.net;
+    // في الأونلاين الماتش مبيقفش لأن فيه ناس تانية بتلعب
+    if (!on) game.paused = true;
     game.cancelAim();
+    $('btnRestart').classList.toggle('hidden', on);
+    $('btnQuit').textContent = on ? 'اخرج من الأوضة' : 'القائمة الرئيسية';
     show($('pause'));
   }
   $('btnPause').onclick = () => { sfx.click(); pause(); };
@@ -303,22 +318,55 @@ export function createUI(game) {
   $('mvRight').onclick = () => game.stepMove(1);
   $('btnResume').onclick = () => { sfx.click(); hide($('pause')); game.paused = false; };
   $('btnRestart').onclick = () => { sfx.click(); startMatch(); };
-  $('btnQuit').onclick = () => { sfx.click(); toMenu(); };
+  $('btnQuit').onclick = () => { sfx.click(); if (game.net) online?.leave(); else toMenu(); };
 
   function toMenu() {
     hide($('pause'));
     hide($('over'));
     hide($('hud'));
     hide($('banner'));
+    hide($('lobby'));
+    hide($('online'));
     game.paused = false;
     game.setupDemo(setup.map);
     show($('menu'));
   }
 
+  function hideMatchUI() {
+    hide($('pause'));
+    hide($('over'));
+    hide($('hud'));
+    hide($('banner'));
+    hide($('picker'));
+  }
+
+  function showMatchUI() {
+    hide($('menu'));
+    hide($('setup'));
+    hide($('online'));
+    hide($('lobby'));
+    hide($('over'));
+    hide($('pause'));
+    show($('hud'));
+    show(document.querySelector('.shelf-wrap'));
+  }
+
+  let toastTimer = null;
+  function toast(msg) {
+    const el = $('toast');
+    el.textContent = msg;
+    show(el);
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => hide(el), 3500);
+  }
+
   // ===== نهاية الماتش =====
-  $('btnAgain').onclick = () => { sfx.click(); startMatch(); };
+  $('btnAgain').onclick = () => {
+    sfx.click();
+    if (game.net) online?.backToLobby(); else startMatch();
+  };
   $('btnSetup').onclick = () => { sfx.click(); hide($('over')); hide($('hud')); game.setupDemo(setup.map); openSetup(); };
-  $('btnMenu').onclick = () => { sfx.click(); toMenu(); };
+  $('btnMenu').onclick = () => { sfx.click(); if (game.net) online?.leave(); else toMenu(); };
 
   // ===== واجهة اللعب =====
   function renderTeams() {
@@ -342,7 +390,12 @@ export function createUI(game) {
     const a = game.active;
     if (!a) return;
     const team = game.teams[a.team];
-    $('turnChip').innerHTML = `<span class="dot" style="background:${team.color}"></span>دور ${a.def.name}`;
+    let who = '';
+    if (game.net) {
+      who = game.isMyTurn() ? '<small>دورك</small>'
+        : `<small>${esc(game.net.nameOf(game.net.controllerOf(game.chars.indexOf(a))))} بيلعب</small>`;
+    }
+    $('turnChip').innerHTML = `<span class="dot" style="background:${team.color}"></span>دور ${a.def.name} ${who}`;
   }
 
   function renderWeapons() {
@@ -364,7 +417,7 @@ export function createUI(game) {
       };
       bar.appendChild(b);
     }
-    bar.classList.toggle('busy', game.phase !== 'aim');
+    bar.classList.toggle('busy', game.phase !== 'aim' || !game.isMyTurn());
     $('wLabel').textContent = game.phase === 'aim' ? WEAPONS[game.weapon].name : '';
     bar.querySelector('.wbtn.active')?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
     $('mvLeft').disabled = !game.canStep(-1);
@@ -390,7 +443,7 @@ export function createUI(game) {
   }
 
   function updateHint() {
-    $('hint').classList.toggle('hidden', hintSeen || game.phase !== 'aim');
+    $('hint').classList.toggle('hidden', hintSeen || game.phase !== 'aim' || !game.isMyTurn());
   }
 
   function showGameOver(g, winner) {
@@ -402,6 +455,13 @@ export function createUI(game) {
     $('mvLeft').disabled = $('mvRight').disabled = true;
     const team = g.teams[winner];
     $('overTitle').textContent = `${team.name} كسب!`;
+    const on = !!g.net;
+    const host = on && g.net.isHost;
+    $('btnAgain').classList.toggle('hidden', on && !host);
+    $('btnAgain').textContent = on ? 'ارجعوا للأوضة' : 'ماتش تاني';
+    $('btnSetup').classList.toggle('hidden', on);
+    $('btnMenu').textContent = on ? 'اخرج من الأوضة' : 'القائمة';
+    $('overWait').classList.toggle('hidden', !on || host);
     const all = g.chars;
     const mvp = all.reduce((m, c) => (c.dmgDealt > (m?.dmgDealt ?? -1) ? c : m), null);
     $('overStats').innerHTML = [0, 1].map((ti) => {
@@ -446,5 +506,17 @@ export function createUI(game) {
   game.hooks.onWeapons = () => renderWeapons();
   game.hooks.onGameOver = showGameOver;
 
-  return { pause, isModalOpen: () => !$('pause').classList.contains('hidden') };
+  return {
+    pause,
+    isModalOpen: () => !$('pause').classList.contains('hidden'),
+    setOnline: (o) => { online = o; },
+    getSetup: () => JSON.parse(JSON.stringify(setup)),
+    pickCharacter,
+    showMatchUI,
+    hideMatchUI,
+    hideAllForLobby: () => { hideMatchUI(); hide($('menu')); hide($('setup')); hide($('online')); },
+    toMenu,
+    toast,
+    refresh: () => { if (game.active) { renderTeams(); renderTurnChip(); renderWeapons(); updateHint(); } },
+  };
 }

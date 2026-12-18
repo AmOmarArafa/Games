@@ -8,7 +8,7 @@ import {
 } from './art/map.js';
 import { drawCharacter } from './art/characters.js';
 import { drawWeapon, star } from './art/weapons.js';
-import { clamp, lerp, circle, ellipse, rr, rgba } from './art/util.js';
+import { clamp, lerp, circle, ellipse, rr, rgba, seeded } from './art/util.js';
 import { sfx } from './audio.js';
 
 const G = WORLD.GROUND;
@@ -20,10 +20,11 @@ const PROP_LIFE = 6;      // السلاح اللي وقع بيفضل الثوا�
 const PROP_FADE = 1.2;    // وبعدها بيختفي تدريجي
 const SLIPPER_COLORS = ['#1e88e5', '#e53935', '#43a047', '#fdd835', '#ec407a', '#8e24aa', '#fb8c00', '#37474f', '#00acc1'];
 
-function nextSlipperColor(prev) {
+function nextSlipperColor(prev, rnd = Math.random) {
   const opts = SLIPPER_COLORS.filter(c => c !== prev);
-  return opts[Math.floor(Math.random() * opts.length)];
+  return opts[Math.floor(rnd() * opts.length)];
 }
+const STEP = 1 / 120;      // خطوة الفيزياء ثابتة علشان الأونلاين يطلع نفس النتيجة على كل الأجهزة
 
 export function defaultTeamName(colorIdx, i) {
   const c = TEAM_COLORS[colorIdx];
@@ -31,10 +32,10 @@ export function defaultTeamName(colorIdx, i) {
   return `الفريق ${c.name}`;
 }
 
-function shuffle(a) {
+function shuffle(a, rnd = Math.random) {
   const arr = a.slice();
   for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(rnd() * (i + 1));
     [arr[i], arr[j]] = [arr[j], arr[i]];
   }
   return arr;
@@ -149,7 +150,11 @@ export class Game {
   startMatch(cfg, demo = false) {
     this.cfg = cfg;
     this.demo = demo;
-    this.layout = makeLayout(cfg.map || 'alex');
+    const rnd = this.rng = cfg.seed != null ? seeded(cfg.seed) : Math.random;
+    this.acc = 0;
+    this.remoteAim = null;
+    this.waitingTurn = false;
+    this.layout = makeLayout(cfg.map || 'alex', rnd);
     this.colliders = getColliders(this.layout);
     if (this.layers.far) this.buildLayers();
     this.projectiles = []; this.particles = []; this.decals = []; this.props = []; this.floaters = [];
@@ -170,15 +175,15 @@ export class Game {
     this.chars = [];
     cfg.teams.forEach((tcfg, ti) => {
       const team = this.teams[ti];
-      const floors = shuffle([1, 2, 3, 4]).slice(0, 2);
+      const floors = shuffle([1, 2, 3, 4], rnd).slice(0, 2);
       const n = cfg.size;
-      const counts = n === 2 ? [1, 1] : n === 3 ? shuffle([2, 1]) : [2, 2];
+      const counts = n === 2 ? [1, 1] : n === 3 ? shuffle([2, 1], rnd) : [2, 2];
       const spots = [];
       counts.forEach((cnt, fi) => {
-        if (cnt === 1) spots.push({ floor: floors[fi], slot: Math.random() < 0.5 ? 'front' : 'back' });
+        if (cnt === 1) spots.push({ floor: floors[fi], slot: rnd() < 0.5 ? 'front' : 'back' });
         else spots.push({ floor: floors[fi], slot: 'back' }, { floor: floors[fi], slot: 'front' });
       });
-      const order = shuffle(spots);
+      const order = shuffle(spots, rnd);
       tcfg.roster.slice(0, n).forEach((id, i) => {
         const def = CHAR_BY_ID[id] || CHARACTERS[0];
         const spot = order[i];
@@ -191,7 +196,7 @@ export class Game {
           hp: MAX_HP, alive: true, koT: 0, gone: false, hitT: 0, throwT: 1,
           stains: { egg: 0, wet: 0 }, ammo,
           player: team.players.length ? team.players[i % team.players.length] : ti,
-          dmgDealt: 0, seed: Math.random() * 10, order: i,
+          dmgDealt: 0, seed: rnd() * 10, order: i,
         });
       });
     });
@@ -199,15 +204,15 @@ export class Game {
     // جيران في شبابيك الأدوار الفاضية
     this.neighbors = [];
     this.cheerT = 0;
-    const pool = shuffle(NEIGHBORS);
+    const pool = shuffle(NEIGHBORS, rnd);
     for (const side of ['L', 'R']) {
       const used = new Set(this.chars.filter(c => c.side === side).map(c => c.floor));
-      const free = shuffle([1, 2, 3, 4].filter(f => !used.has(f)));
-      const count = 1 + Math.floor(Math.random() * 2);
+      const free = shuffle([1, 2, 3, 4].filter(f => !used.has(f)), rnd);
+      const count = 1 + Math.floor(rnd() * 2);
       for (let i = 0; i < Math.min(count, free.length) && pool.length; i++) {
         this.neighbors.push({
-          side, floor: free[i], n: Math.random() < 0.5 ? 0 : 1, def: pool.pop(),
-          seed: Math.random() * 10, facing: side === 'L' ? 1 : -1,
+          side, floor: free[i], n: rnd() < 0.5 ? 0 : 1, def: pool.pop(),
+          seed: rnd() * 10, facing: side === 'L' ? 1 : -1,
         });
       }
     }
@@ -217,7 +222,14 @@ export class Game {
       this.active = null;
       return;
     }
-    this.turnTeam = Math.random() < 0.5 ? 0 : 1;
+    this.turnTeam = rnd() < 0.5 ? 0 : 1;
+    if (this.net && !this.net.isHost) {
+      // الضيف بيستنى صاحب الأوضة يقوله الدور على مين
+      this.phase = 'wait';
+      this.active = null;
+      if (this.pendingTurn) { const t = this.pendingTurn; this.pendingTurn = null; this.remoteTurn(t); }
+      return;
+    }
     this.nextTurn(true);
   }
 
@@ -226,6 +238,7 @@ export class Game {
   aliveCount(ti) { return this.teamChars(ti).filter(c => c.alive).length; }
 
   nextTurn(first = false) {
+    if (this.net && !this.net.isHost) return;
     if (!first) this.turnTeam = 1 - this.turnTeam;
     const team = this.teams[this.turnTeam];
     const members = this.teamChars(this.turnTeam);
@@ -233,16 +246,87 @@ export class Game {
       const idx = (team.ptr + i) % members.length;
       if (members[idx].alive) { team.ptr = idx; this.active = members[idx]; break; }
     }
-    this.turnCount++;
     this.arrangeBalcony(this.active);
+    this.slipperColor = nextSlipperColor(this.slipperColor, this.rng || Math.random);
+    this.beginTurn();
+    if (this.net) this.net.send('turn', this.snapshot());
+  }
+
+  beginTurn() {
+    this.turnCount++;
     this.weapon = 'slipper';
-    this.slipperColor = nextSlipperColor(this.slipperColor);
     this.stepsLeft = 2;
     this.aim = null;
+    this.remoteAim = null;
     this.phase = 'banner';
     this.phaseT = 0;
     sfx.turn();
     this.hooks.onTurn?.(this);
+  }
+
+  // ===== الأونلاين =====
+  myChar(c) {
+    if (!this.net || !c) return true;
+    return this.net.controllerOf(this.chars.indexOf(c)) === this.net.myId;
+  }
+  isMyTurn() { return this.myChar(this.active); }
+
+  snapshot() {
+    return {
+      turnTeam: this.turnTeam,
+      ptrs: this.teams.map(t => t.ptr),
+      active: this.chars.indexOf(this.active),
+      slipperColor: this.slipperColor,
+      chars: this.chars.map(c => ({
+        hp: c.hp, alive: c.alive, x: Math.round(c.tx * 10) / 10, slot: c.slot, ammo: { ...c.ammo, slipper: 0 },
+        winN: c.winN ?? null, dmg: c.dmgDealt,
+      })),
+    };
+  }
+
+  applySnapshot(s) {
+    s.chars.forEach((d, i) => {
+      const c = this.chars[i];
+      if (!c) return;
+      c.hp = d.hp;
+      c.dmgDealt = d.dmg ?? c.dmgDealt;
+      for (const k of Object.keys(d.ammo)) if (k !== 'slipper') c.ammo[k] = d.ammo[k];
+      if (c.alive && !d.alive) {
+        // الشخصية خرجت عند صاحب الأوضة: ندخلها بيتها على طول
+        c.alive = false; c.gone = true; c.inside = true; c.koT = KO_TIME;
+        c.winN = d.winN ?? 0;
+      } else if (!c.alive && d.alive) {
+        c.alive = true; c.gone = false; c.inside = false; c.koT = 0; c.winN = undefined;
+        c.x = d.x;
+      }
+      if (d.alive) { c.tx = d.x; c.slot = d.slot; }
+      else if (d.winN != null) c.winN = d.winN;
+    });
+    this.teams.forEach((t, i) => { t.ptr = s.ptrs[i]; });
+    this.turnTeam = s.turnTeam;
+    this.slipperColor = s.slipperColor;
+    this.hooks.onHP?.(this);
+  }
+
+  remoteTurn(s) {
+    if (!this.chars.length || this.phase === 'demo') { this.pendingTurn = s; return; }
+    this.projectiles = this.projectiles.filter(p => p.debris);
+    this.applySnapshot(s);
+    this.active = this.chars[s.active];
+    this.beginTurn();
+  }
+
+  remoteOver(winner, s) {
+    if (s) this.applySnapshot(s);
+    this.projectiles = [];
+    this.phase = 'over';
+    this.winner = winner;
+    sfx.win();
+    this.hooks.onGameOver?.(this, winner);
+  }
+
+  remoteAimUpdate(d) {
+    this.remoteAim = d && !d.cancel ? { angle: d.angle, power: d.power } : null;
   }
 
   // الشخصية اللي عليها الدور بتقف قدام عند السور
@@ -258,38 +342,42 @@ export class Game {
   }
 
   // ===== الحركة: خطوة أو اتنين كل دور =====
-  canStep(dir) {
+  canStep(dir, remote = false) {
     if (this.phase !== 'aim' || this.paused || this.aim || !this.active || !(this.stepsLeft > 0)) return false;
+    if (!remote && !this.isMyTurn()) return false;
     const c = this.active;
     const b = balconyBounds(this.layout, c.side, c.floor);
     const nx = clamp(c.tx + dir * 26, b.min, b.max);
     return Math.abs(nx - c.tx) > 2;
   }
 
-  stepMove(dir) {
-    if (!this.canStep(dir)) return false;
+  stepMove(dir, remote = false) {
+    if (!this.canStep(dir, remote)) return false;
     const c = this.active;
     const b = balconyBounds(this.layout, c.side, c.floor);
     c.tx = clamp(c.tx + dir * 26, b.min, b.max);
     this.stepsLeft--;
     sfx.step();
     this.hooks.onWeapons?.(this);
+    if (!remote && this.net) this.net.send('step', { dir });
     return true;
   }
 
   // ===== الأسلحة =====
-  selectWeapon(type) {
+  selectWeapon(type, remote = false) {
     if (this.phase !== 'aim' || !this.active) return false;
+    if (!remote && !this.isMyTurn()) return false;
     const a = this.active.ammo[type];
     if (!(a > 0)) return false;
     this.weapon = type;
-    sfx.click();
+    if (!remote) sfx.click();
     this.hooks.onWeapons?.(this);
+    if (!remote && this.net) this.net.send('weapon', { type });
     return true;
   }
 
   // ===== التصويب =====
-  canAim() { return this.phase === 'aim' && !this.paused && this.active; }
+  canAim() { return this.phase === 'aim' && !this.paused && this.active && this.isMyTurn(); }
 
   pointerDown(cssX, cssY) {
     if (this.phase === 'banner' && this.phaseT > 0.35) {
@@ -308,13 +396,24 @@ export class Game {
     this.aim.cx = cssX;
     this.aim.cy = cssY;
     this.updateAim();
+    if (this.net) {
+      const now = performance.now();
+      if (!this.lastAimSend || now - this.lastAimSend > 90) {
+        this.lastAimSend = now;
+        this.net.send('aim', { angle: +this.aim.angle.toFixed(3), power: +this.aim.power.toFixed(3) });
+      }
+    }
   }
 
   pointerUp() {
     if (!this.aim) return;
     const a = this.aim;
     this.aim = null;
-    if (a.power < 0.1) { this.hooks.onAimCancel?.(this); return; }
+    if (a.power < 0.1) {
+      if (this.net) this.net.send('aim', { cancel: true });
+      this.hooks.onAimCancel?.(this);
+      return;
+    }
     this.throwWeapon(a.angle, a.power);
   }
 
@@ -346,11 +445,21 @@ export class Game {
     return { vx: Math.cos(angle) * f * speed, vy: Math.sin(angle) * speed };
   }
 
-  throwWeapon(angle, power) {
+  throwWeapon(angle, power, remote = null) {
     const c = this.active;
+    if (!c) return;
+    if (remote) {
+      this.weapon = remote.weapon;
+      this.slipperColor = remote.color || this.slipperColor;
+      if (Number.isFinite(remote.x)) c.x = c.tx = remote.x;
+    }
     const type = this.weapon;
     const w = WEAPONS[type];
     if (!(c.ammo[type] > 0)) return;
+    if (!remote && this.net) {
+      this.net.send('throw', { angle, power, weapon: type, color: this.slipperColor, x: c.x });
+    }
+    this.remoteAim = null;
     const sp = this.releasePoint(c, angle);
     const v = this.launchVelocity(angle, power, type);
     this.projectiles.push({
@@ -402,7 +511,20 @@ export class Game {
   // ===== التحديث =====
   update(dt) {
     if (this.paused) return;
-    dt = Math.min(dt, 1 / 30);
+    dt = Math.min(dt, 0.1);
+    this.acc = (this.acc || 0) + dt;
+    let n = 0;
+    while (this.acc >= STEP && n < 14) {
+      this.tick(STEP);
+      this.acc -= STEP;
+      n++;
+    }
+    if (n >= 14) this.acc = 0;
+    this.cosmetic(dt);
+  }
+
+  // كل حاجة بتأثر على نتيجة اللعب (خطوة ثابتة)
+  tick(dt) {
     this.t += dt;
     this.phaseT = (this.phaseT || 0) + dt;
 
@@ -426,7 +548,11 @@ export class Game {
 
     for (const p of this.projectiles) this.stepProjectile(p, dt);
     this.projectiles = this.projectiles.filter(p => !p.done);
+    this.phaseLogic();
+  }
 
+  // مؤثرات بس (مش بتأثر على النتيجة)
+  cosmetic(dt) {
     this.updateParticles(dt);
     for (const f of this.floaters) { f.life -= dt; f.y += f.vy * dt; f.vy *= 0.96; }
     this.floaters = this.floaters.filter(f => f.life > 0);
@@ -437,7 +563,9 @@ export class Game {
     this.shakeT = Math.max(0, this.shakeT - dt);
     this.cheerT = Math.max(0, (this.cheerT || 0) - dt);
     this.flashT = Math.max(0, this.flashT - dt);
+  }
 
+  phaseLogic() {
     switch (this.phase) {
       case 'banner':
         if (this.phaseT > 1.3) { this.phase = 'aim'; this.hooks.onAimReady?.(this); }
@@ -453,11 +581,17 @@ export class Game {
       }
       case 'resolve':
         if (this.phaseT > 1.0) {
+          if (this.net && !this.net.isHost) {
+            // الضيف بيستنى رسالة الدور الجاي من صاحب الأوضة
+            this.phase = 'wait';
+            break;
+          }
           const loser = [0, 1].find(ti => this.aliveCount(ti) === 0);
           if (loser !== undefined) {
             this.phase = 'over';
             this.winner = 1 - loser;
             sfx.win();
+            if (this.net) this.net.send('over', { winner: this.winner, snap: this.snapshot() });
             this.hooks.onGameOver?.(this, this.winner);
           } else {
             this.nextTurn();
@@ -1000,10 +1134,11 @@ export class Game {
 
   charPose(c) {
     if (c === this.active && (this.phase === 'aim' || this.phase === 'banner')) {
+      const aim = this.aim || this.remoteAim;
       return {
         pose: this.phase === 'aim' ? 'aim' : 'idle',
-        aimAngle: this.aim ? this.aim.angle : -0.25,
-        pull: this.aim ? this.aim.power : 0,
+        aimAngle: aim ? aim.angle : -0.25,
+        pull: aim ? aim.power : 0,
         weapon: this.phase === 'aim' ? this.weapon : null,
         weaponColor: this.weapon === 'slipper' ? this.slipperColor : undefined,
       };
