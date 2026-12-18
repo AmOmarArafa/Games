@@ -73,6 +73,16 @@ export const sfx = {
     tone({ f0: 110, f1: 30, dur: 0.8, type: 'sine', vol: 0.8 });
   },
   fuse() { noise({ dur: 0.12, freq: 4000, type: 'highpass', vol: 0.12 }); },
+  clang() {
+    tone({ f0: 1250, f1: 1180, dur: 0.5, type: 'square', vol: 0.06 });
+    tone({ f0: 1870, f1: 1800, dur: 0.35, type: 'sine', vol: 0.08 });
+    noise({ dur: 0.05, freq: 3000, type: 'highpass', vol: 0.2 });
+  },
+  shatter() {
+    noise({ dur: 0.35, freq: 5000, type: 'highpass', vol: 0.45 });
+    tone({ f0: 2600, f1: 1800, dur: 0.15, type: 'triangle', vol: 0.05 });
+  },
+  step() { noise({ dur: 0.05, freq: 500, vol: 0.18 }); },
   ouch() { tone({ f0: 700, f1: 380, dur: 0.18, type: 'square', vol: 0.06 }); },
   ko() { tone({ f0: 520, f1: 120, dur: 0.7, type: 'sawtooth', vol: 0.08 }); },
   click() { tone({ f0: 900, f1: 700, dur: 0.05, type: 'triangle', vol: 0.12 }); },

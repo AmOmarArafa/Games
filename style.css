@@ -451,7 +451,26 @@ svg { display: block; }
   transform: rotate(-1.5deg);
 }
 .w-label:empty { display: none; }
+.shelf-row { display: flex; align-items: center; gap: 8px; direction: ltr; }
+.move-btn { position: relative; width: 40px; height: 40px; }
+.move-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.move-btn[data-n]:not([data-n=""])::after {
+  content: attr(data-n);
+  position: absolute;
+  top: -7px;
+  right: -6px;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--display);
+  font-size: 11px;
+  line-height: 15px;
+  min-width: 15px;
+  border-radius: 8px;
+}
 .shelf {
+  max-width: min(56vw, 700px);
+  overflow-x: auto;
+  scrollbar-width: none;
   display: flex;
   gap: 6px;
   direction: ltr;
@@ -465,12 +484,14 @@ svg { display: block; }
   box-shadow: 0 4px 0 var(--ink);
   transition: opacity 0.2s;
 }
+.shelf::-webkit-scrollbar { display: none; }
 .shelf.busy { opacity: 0.5; pointer-events: none; }
 .shelf:empty { display: none; }
 .wbtn {
   position: relative;
-  width: 50px;
-  height: 50px;
+  flex: none;
+  width: 48px;
+  height: 48px;
   border: 2.5px solid var(--ink);
   border-radius: 3px;
   background: var(--paper);
@@ -481,8 +502,8 @@ svg { display: block; }
 .wbtn img { width: 100%; height: 100%; display: block; pointer-events: none; }
 .wbtn .cnt {
   position: absolute;
-  bottom: -7px;
-  left: -7px;
+  bottom: 1px;
+  left: 1px;
   background: var(--ink);
   color: var(--paper);
   border-radius: 2px;
@@ -493,7 +514,7 @@ svg { display: block; }
   line-height: 16px;
   text-align: center;
 }
-.wbtn.active { background: var(--mustard); transform: translateY(-6px) rotate(-3deg); }
+.wbtn.active { background: var(--mustard); box-shadow: inset 0 0 0 2px var(--ink); }
 .wbtn:disabled { opacity: 0.35; cursor: not-allowed; }
 
 /* ===== إعلان الدور ===== */
@@ -592,7 +613,8 @@ svg { display: block; }
   .picker-grid { grid-template-columns: repeat(8, 70px); gap: 7px; }
   .picker-grid .slot { width: 70px; }
   .picker-grid .slot canvas { width: 62px; height: 64px; }
-  .wbtn { width: 44px; height: 44px; }
+  .wbtn { width: 42px; height: 42px; }
+  .move-btn { width: 34px; height: 34px; }
   .round-btn { width: 30px; height: 30px; }
   .round-btn svg { width: 14px; height: 14px; }
   .turn-chip { font-size: 14px; }

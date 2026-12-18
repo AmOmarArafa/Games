@@ -76,6 +76,8 @@ document.addEventListener('gesturestart', (e) => e.preventDefault());
 window.addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLInputElement) return;
   if (e.key === 'Escape') { ui.pause(); return; }
+  if (e.key === 'ArrowLeft') { game.stepMove(-1); return; }
+  if (e.key === 'ArrowRight') { game.stepMove(1); return; }
   const n = parseInt(e.key, 10);
   if (n >= 1 && n <= WEAPON_ORDER.length) game.selectWeapon(WEAPON_ORDER[n - 1]);
 });

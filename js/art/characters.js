@@ -45,9 +45,12 @@ export function drawCharacter(ctx, def, o) {
       lean = 0.14 * Math.sin(clamp(o.throwT, 0, 1) * PI);
     } else if (o.pose === 'aim') {
       lean = -0.07 * (o.pull || 0);
+    } else if (o.pose === 'dance') {
+      lean = Math.sin(t * 4.5 + (o.seed || 0)) * 0.16;
     }
   }
-  ctx.translate(shakeX, 0);
+  const jump = o.pose === 'dance' && !o.ko ? -Math.abs(Math.sin(t * 8 + (o.seed || 0))) * 6 : 0;
+  ctx.translate(shakeX, jump);
   ctx.rotate(lean);
 
   const shY = BODY.shoulderY + bob * 0.5;
@@ -73,7 +76,8 @@ export function drawCharacter(ctx, def, o) {
 
   // ===== الإيد الخلفية =====
   let back;
-  if (o.pose === 'aim') back = { x: -1, y: -27 };
+  if (o.pose === 'dance') back = { x: -15, y: shY - 20 + Math.sin(t * 8) * 4 };
+  else if (o.pose === 'aim') back = { x: -1, y: -27 };
   else if (idleStyle === 'pockets') back = { x: -6 * b, y: hipY + 2 };
   else if (idleStyle === 'shy') back = { x: 5, y: hipY + 1 };
   else if (idleStyle === 'folded') back = { x: 11, y: hipY - 7 };
@@ -391,6 +395,8 @@ export function drawCharacter(ctx, def, o) {
   ctx.translate(headX, headY);
   if (def.headTilt && o.pose === 'idle' && !(o.hitT > 0) && !o.ko) {
     ctx.rotate(def.headTilt + Math.sin(t * 1.3 + (o.seed || 0)) * 0.03);
+  } else if (o.pose === 'dance' && !o.ko) {
+    ctx.rotate(Math.sin(t * 9 + (o.seed || 0)) * 0.12);
   }
   ctx.scale(hs, hs);
   drawHead(ctx, def, expr, o, t);
@@ -400,7 +406,9 @@ export function drawCharacter(ctx, def, o) {
   const sx = 6 * b, sy = shY + 2;
   const a = o.aimAngle || 0;
   let hand, showWeapon = false, peace = false, pocket = false;
-  if (o.pose === 'aim') {
+  if (o.pose === 'dance') {
+    hand = { x: sx + 11, y: sy - 22 + Math.cos(t * 8) * 4 };
+  } else if (o.pose === 'aim') {
     const len = 12 + 7 * (o.pull || 0);
     hand = { x: sx - Math.cos(a) * len, y: sy - Math.sin(a) * len - 5 };
     showWeapon = !!o.weapon;

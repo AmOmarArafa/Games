@@ -11,6 +11,8 @@ export const ICON = {
   pause: SVG('<path d="M8 5v14M16 5v14"/>'),
   full: SVG('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),
   back: SVG('<path d="M9 5l7 7-7 7"/>'),
+  left: SVG('<path d="M15 5l-7 7 7 7"/>'),
+  right: SVG('<path d="M9 5l7 7-7 7"/>'),
   dice: SVG('<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.2" fill="currentColor"/><circle cx="15" cy="15" r="1.2" fill="currentColor"/><circle cx="15" cy="9" r="1.2" fill="currentColor"/><circle cx="9" cy="15" r="1.2" fill="currentColor"/>'),
   pen: SVG('<path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/>', 'class="pen"'),
   sound: SVG('<path d="M4 10v4h4l5 4V6L8 10z"/><path d="M17 9c1.5 1.5 1.5 4.5 0 6"/>'),
@@ -56,13 +58,6 @@ function saveSetup(s) {
   try { localStorage.setItem(STORE, JSON.stringify(s)); } catch (e) { /* تجاهل */ }
 }
 
-// توزيع اللاعبين: لاعب 1 للفريق الأول، لاعب 2 للتاني، وهكذا
-function playerFor(setup, ti, i) {
-  const ps = [];
-  for (let p = 0; p < setup.players; p++) if (p % 2 === ti) ps.push(p);
-  return ps.length ? ps[i % ps.length] : ti;
-}
-
 export function fullscreenSupported() {
   return !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
 }
@@ -97,8 +92,9 @@ export function createUI(game) {
     const c = document.createElement('canvas');
     c.width = c.height = 96;
     const x = c.getContext('2d');
-    const sc = w === 'watermelon' ? 1.9 : w === 'bucket' ? 2.2 : w === 'egg' ? 2.8 : 2.4;
-    drawWeapon(x, w, 48, 50, w === 'slipper' ? -0.6 : 0, sc, { lit: true, t: 0.2 });
+    const sc = WEAPONS[w].icon || 2;
+    const rot = { slipper: -0.6, ladle: -0.7, brush: -0.7, broom: -0.75, pan: -0.5 }[w] || 0;
+    drawWeapon(x, w, 48, 50, rot, sc, { lit: true, t: 0.2 });
     icons[w] = c.toDataURL();
   }
 
@@ -156,13 +152,10 @@ export function createUI(game) {
       renderSetup();
     };
   });
-  $('plMinus').onclick = () => { sfx.click(); setup.players = Math.max(2, setup.players - 1); renderSetup(); };
-  $('plPlus').onclick = () => { sfx.click(); setup.players = Math.min(setup.size * 2, setup.players + 1); renderSetup(); };
 
   function renderSetup() {
     $('modeSeg').querySelectorAll('button').forEach((b) => b.classList.toggle('on', +b.dataset.size === setup.size));
     $('mapSeg').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.map === setup.map));
-    $('plCount').textContent = AR(setup.players);
     [0, 1].forEach((ti) => renderTeamSetup(ti));
     saveSetup(setup);
   }
@@ -240,10 +233,7 @@ export function createUI(game) {
       const nm = document.createElement('div');
       nm.className = 'nm';
       nm.textContent = def.name;
-      const pl = document.createElement('div');
-      pl.className = 'pl';
-      pl.textContent = `لاعب ${AR(playerFor(setup, ti, i) + 1)}`;
-      b.append(nm, pl);
+      b.append(nm);
       b.onclick = () => { sfx.click(); openPicker(ti, i); };
       slots.appendChild(b);
       requestAnimationFrame(() => drawPortrait(cv, def, col.hex || def.outfitColor));
@@ -291,6 +281,7 @@ export function createUI(game) {
     hide($('over'));
     hide($('pause'));
     show($('hud'));
+    show(document.querySelector('.shelf-wrap'));
     game.paused = false;
     game.startMatch({
       size: setup.size,
@@ -308,6 +299,8 @@ export function createUI(game) {
     show($('pause'));
   }
   $('btnPause').onclick = () => { sfx.click(); pause(); };
+  $('mvLeft').onclick = () => game.stepMove(-1);
+  $('mvRight').onclick = () => game.stepMove(1);
   $('btnResume').onclick = () => { sfx.click(); hide($('pause')); game.paused = false; };
   $('btnRestart').onclick = () => { sfx.click(); startMatch(); };
   $('btnQuit').onclick = () => { sfx.click(); toMenu(); };
@@ -349,7 +342,7 @@ export function createUI(game) {
     const a = game.active;
     if (!a) return;
     const team = game.teams[a.team];
-    $('turnChip').innerHTML = `<span class="dot" style="background:${team.color}"></span>دور ${a.def.name} <small>لاعب ${AR(a.player + 1)}</small>`;
+    $('turnChip').innerHTML = `<span class="dot" style="background:${team.color}"></span>دور ${a.def.name}`;
   }
 
   function renderWeapons() {
@@ -373,6 +366,11 @@ export function createUI(game) {
     }
     bar.classList.toggle('busy', game.phase !== 'aim');
     $('wLabel').textContent = game.phase === 'aim' ? WEAPONS[game.weapon].name : '';
+    bar.querySelector('.wbtn.active')?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
+    $('mvLeft').disabled = !game.canStep(-1);
+    $('mvRight').disabled = !game.canStep(1);
+    const left = game.phase === 'aim' ? game.stepsLeft : 0;
+    $('mvLeft').dataset.n = $('mvRight').dataset.n = left > 0 ? AR(left) : '';
   }
 
   function showBanner() {
@@ -381,7 +379,7 @@ export function createUI(game) {
     const banner = $('banner');
     banner.style.setProperty('--c', team.color);
     $('bannerTitle').textContent = `دور ${team.name}`;
-    $('bannerSub').textContent = `${a.def.name} • لاعب ${AR(a.player + 1)}`;
+    $('bannerSub').textContent = a.def.name;
     show(banner);
     const inner = banner.querySelector('.banner-strip');
     inner.style.animation = 'none';
@@ -397,8 +395,11 @@ export function createUI(game) {
 
   function showGameOver(g, winner) {
     renderTeams();
+    hide(document.querySelector('.shelf-wrap'));
+    hide($('hint'));
     $('weaponBar').innerHTML = '';
     $('wLabel').textContent = '';
+    $('mvLeft').disabled = $('mvRight').disabled = true;
     const team = g.teams[winner];
     $('overTitle').textContent = `${team.name} كسب!`;
     const all = g.chars;
@@ -409,7 +410,7 @@ export function createUI(game) {
         `<div class="r ${c === mvp ? 'mvp' : ''}"><span class="n">${c.def.name}</span><span>ضرر ${AR(c.dmgDealt)}</span></div>`).join('');
       return `<div class="col" style="--c:${t.color}">${ti === winner ? '<span class="win">كسبانين</span>' : ''}<div class="h">${esc(t.name)}</div>${rows}</div>`;
     }).join('');
-    setTimeout(() => show($('over')), 500);
+    setTimeout(() => show($('over')), 2600);
   }
 
   // ===== ربط الأحداث باللعبة =====
@@ -433,7 +434,14 @@ export function createUI(game) {
     updateHint();
   };
   game.hooks.onAimCancel = () => updateHint();
-  game.hooks.onThrow = () => { renderWeapons(); updateHint(); };
+  game.hooks.onThrow = () => {
+    if (!hintSeen) {
+      hintSeen = true;
+      try { localStorage.setItem('bb_hint', '1'); } catch (e) { /* تجاهل */ }
+    }
+    renderWeapons();
+    updateHint();
+  };
   game.hooks.onHP = () => renderTeams();
   game.hooks.onWeapons = () => renderWeapons();
   game.hooks.onGameOver = showGameOver;

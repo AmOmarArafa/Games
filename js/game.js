@@ -1,9 +1,10 @@
 // منطق اللعبة: الماتش، الأدوار، الرمي، الفيزياء، الضرر، والرسم
 import {
-  WORLD, PHYS, WEAPONS, MAX_HP, CHAR_BY_ID, CHARACTERS, TEAM_COLORS, SIDE_ACCENT,
+  WORLD, PHYS, WEAPONS, MAX_HP, CHAR_BY_ID, CHARACTERS, TEAM_COLORS, SIDE_ACCENT, NEIGHBORS,
 } from './config.js';
 import {
   drawFar, drawAnimated, drawBuildings, drawForeground, getColliders, makeLayout, slotX, floorY,
+  doorX, windowRect, balconyBounds,
 } from './art/map.js';
 import { drawCharacter } from './art/characters.js';
 import { drawWeapon, star } from './art/weapons.js';
@@ -14,7 +15,7 @@ const G = WORLD.GROUND;
 const PI = Math.PI;
 const AIM_MIN = -75 * PI / 180; // أقصى زاوية لفوق
 const AIM_MAX = 35 * PI / 180;  // أقصى زاوية لتحت
-const KO_TIME = 1.4;
+const KO_TIME = 1.7;      // وقت دخول الشخصية بيتها
 const PROP_LIFE = 6;      // السلاح اللي وقع بيفضل الثواني دي
 const PROP_FADE = 1.2;    // وبعدها بيختفي تدريجي
 const SLIPPER_COLORS = ['#1e88e5', '#e53935', '#43a047', '#fdd835', '#ec407a', '#8e24aa', '#fb8c00', '#37474f', '#00acc1'];
@@ -195,6 +196,22 @@ export class Game {
       });
     });
 
+    // جيران في شبابيك الأدوار الفاضية
+    this.neighbors = [];
+    this.cheerT = 0;
+    const pool = shuffle(NEIGHBORS);
+    for (const side of ['L', 'R']) {
+      const used = new Set(this.chars.filter(c => c.side === side).map(c => c.floor));
+      const free = shuffle([1, 2, 3, 4].filter(f => !used.has(f)));
+      const count = 1 + Math.floor(Math.random() * 2);
+      for (let i = 0; i < Math.min(count, free.length) && pool.length; i++) {
+        this.neighbors.push({
+          side, floor: free[i], n: Math.random() < 0.5 ? 0 : 1, def: pool.pop(),
+          seed: Math.random() * 10, facing: side === 'L' ? 1 : -1,
+        });
+      }
+    }
+
     if (demo) {
       this.phase = 'demo';
       this.active = null;
@@ -220,6 +237,7 @@ export class Game {
     this.arrangeBalcony(this.active);
     this.weapon = 'slipper';
     this.slipperColor = nextSlipperColor(this.slipperColor);
+    this.stepsLeft = 2;
     this.aim = null;
     this.phase = 'banner';
     this.phaseT = 0;
@@ -237,6 +255,26 @@ export class Game {
     }
     c.slot = 'front';
     c.tx = slotX(this.layout, c.side, c.floor, 'front');
+  }
+
+  // ===== الحركة: خطوة أو اتنين كل دور =====
+  canStep(dir) {
+    if (this.phase !== 'aim' || this.paused || this.aim || !this.active || !(this.stepsLeft > 0)) return false;
+    const c = this.active;
+    const b = balconyBounds(this.layout, c.side, c.floor);
+    const nx = clamp(c.tx + dir * 26, b.min, b.max);
+    return Math.abs(nx - c.tx) > 2;
+  }
+
+  stepMove(dir) {
+    if (!this.canStep(dir)) return false;
+    const c = this.active;
+    const b = balconyBounds(this.layout, c.side, c.floor);
+    c.tx = clamp(c.tx + dir * 26, b.min, b.max);
+    this.stepsLeft--;
+    sfx.step();
+    this.hooks.onWeapons?.(this);
+    return true;
   }
 
   // ===== الأسلحة =====
@@ -380,7 +418,9 @@ export class Game {
       c.stains.wet = Math.max(0, c.stains.wet - dt * 0.08);
       if (!c.alive && !c.gone) {
         c.koT += dt;
-        if (c.koT >= KO_TIME) c.gone = true;
+        const k = clamp((c.koT - 0.35) / 0.9, 0, 1);
+        c.x = lerp(c.koFromX, c.doorX, k * k * (3 - 2 * k));
+        if (c.koT >= KO_TIME) { c.gone = true; c.inside = true; }
       }
     }
 
@@ -395,6 +435,7 @@ export class Game {
     for (const d of this.decals) if (d.fade) d.life -= dt;
     this.decals = this.decals.filter(d => !d.fade || d.life > 0);
     this.shakeT = Math.max(0, this.shakeT - dt);
+    this.cheerT = Math.max(0, (this.cheerT || 0) - dt);
     this.flashT = Math.max(0, this.flashT - dt);
 
     switch (this.phase) {
@@ -495,8 +536,10 @@ export class Game {
       this.word(w.word, hit.cx, hit.cy - 10, w.wordColor);
       this.impactStars(hit.cx, hit.cy);
       if (p.type === 'egg') c.stains.egg = 1;
-      if (p.type === 'bucket') c.stains.wet = 1;
-      if (p.type === 'slipper') sfx.slap(); else sfx.thud();
+      if (p.type === 'bucket' || p.type === 'waterBag') c.stains.wet = 1;
+      if (p.type === 'slipper') sfx.slap();
+      else if (w.clang) sfx.clang();
+      else sfx.thud();
       this.shake(0.18, 5);
     }
     this.resolve(p, hit, 'char');
@@ -513,7 +556,10 @@ export class Game {
 
     if (!p.debris) {
       p.impacts++;
-      if (p.type === 'egg') { this.breakEgg(p, hit); return; }
+      if (w.burst === 'egg') { this.breakEgg(p, hit); return; }
+      if (w.burst === 'water') { this.burstWater(p, hit); return; }
+      if (w.shatter && impact > w.shatter.min) { this.shatter(p, hit, w); return; }
+      if (w.clang && impact > 140 && p.sndT <= 0) { sfx.clang(); p.sndT = 0.15; }
       if (p.type === 'watermelon' && impact > 260) { this.splitMelon(p, hit); return; }
       if (p.type === 'bucket' && !p.spilled && impact > 150) this.spill(p, hit);
       if (p.type === 'tnt' && p.fuse === null) { p.fuse = w.fuse; sfx.fuse(); }
@@ -556,10 +602,18 @@ export class Game {
     });
     sfx.ouch();
     try { navigator.vibrate?.(35); } catch (e) { /* تجاهل */ }
+    this.cheerT = 1.4;
     if (c.hp <= 0) {
       c.alive = false;
       c.koT = 0.0001;
-      this.floaters.push({ text: 'خرج!', x: c.x, y: c.y - 130, vy: -40, life: 1.6, max: 1.6, color: '#ffffff', size: 24 });
+      c.koFromX = c.x;
+      c.tx = c.x;
+      c.doorX = doorX(this.layout, c.side, c.floor);
+      // الشباك اللي هيبان منه جوه البيت
+      const taken = this.chars.filter(o => o !== c && o.side === c.side && o.floor === c.floor && o.winN !== undefined).length;
+      c.winN = taken;
+      this.floaters.push({ text: 'دخل البيت!', x: c.x, y: c.y - 125, vy: -40, life: 1.6, max: 1.6, color: '#ffffff', size: 22, word: true });
+      this.neighborSays(['يا لهوي!', 'يا ساتر!', 'ههههه', 'اجري!'][Math.floor(Math.random() * 4)]);
       sfx.ko();
     }
     this.hooks.onHP?.(this);
@@ -612,6 +666,65 @@ export class Game {
     }
   }
 
+  burstWater(p, hit) {
+    p.done = true;
+    const w = WEAPONS[p.type];
+    sfx.splash();
+    this.word(w.word, hit.cx, hit.cy - 6, w.wordColor, true);
+    this.addDecal('water', hit.cx, hit.cy, 26, true);
+    for (let i = 0; i < 26; i++) {
+      const a = Math.random() * PI * 2;
+      const s2 = 100 + Math.random() * 240;
+      this.particles.push({
+        kind: 'drop', x: hit.cx, y: hit.cy,
+        vx: Math.cos(a) * s2 + hit.nx * 60, vy: Math.sin(a) * s2 - 80,
+        life: 0.8, max: 0.8, size: 2.5 + Math.random() * 2.5, g: 900,
+      });
+    }
+    for (const c of this.chars) {
+      if (!c.alive || c.team === p.team || p.hit.has(c)) continue;
+      const d = Math.hypot(c.x - hit.cx, c.y - 50 - hit.cy);
+      if (d < w.splash.r) {
+        p.hit.add(c);
+        c.stains.wet = 1;
+        this.damage(c, w.splash.dmg, p.owner);
+      }
+    }
+  }
+
+  shatter(p, hit, w) {
+    p.done = true;
+    sfx.shatter();
+    this.word(w.word, hit.cx, hit.cy - 6, w.wordColor, true);
+    const cols = w.shatter.colors;
+    for (let i = 0; i < 18; i++) {
+      const a = Math.random() * PI * 2;
+      const s2 = 90 + Math.random() * 260;
+      this.particles.push({
+        kind: 'shard', x: hit.cx, y: hit.cy, color: cols[i % cols.length],
+        vx: Math.cos(a) * s2 + hit.nx * 60, vy: Math.sin(a) * s2 - 120,
+        life: 1.1, max: 1.1, size: 3 + Math.random() * 4, g: 950, rot: Math.random() * 6,
+      });
+    }
+    if (w.shatter.flowers) {
+      for (let i = 0; i < 5; i++) {
+        this.particles.push({
+          kind: 'flower', x: hit.cx, y: hit.cy, color: ['#e63946', '#ffd166', '#ef476f'][i % 3],
+          vx: (Math.random() - 0.5) * 200, vy: -150 - Math.random() * 150,
+          life: 1.6, max: 1.6, size: 4, g: 500, rot: Math.random() * 6,
+        });
+      }
+    }
+    if (p.type === 'cup') this.addDecal('tea', hit.cx, hit.cy, 14, true);
+  }
+
+  neighborSays(text) {
+    if (!this.neighbors?.length) return;
+    const nb = this.neighbors[Math.floor(Math.random() * this.neighbors.length)];
+    const r = windowRect(this.layout, nb.side, nb.floor, nb.n);
+    this.floaters.push({ text, x: r.cx, y: r.top - 8, vy: -30, life: 1.6, max: 1.6, color: '#211b16', size: 17, word: true });
+  }
+
   spill(p, hit) {
     p.spilled = true;
     sfx.splash();
@@ -648,6 +761,7 @@ export class Game {
     this.shake(0.55, 16);
     this.flashT = 0.22;
     this.word(w.word, x, y - 40, w.wordColor, true, 40);
+    if (Math.random() < 0.6) this.neighborSays(['يا ساتر يا رب!', 'إيه ده!', 'الحقوا!'][Math.floor(Math.random() * 3)]);
     this.addDecal('scorch', x, y, 60);
     for (const c of this.chars) {
       if (!c.alive || c.team === p.team) continue;
@@ -759,6 +873,7 @@ export class Game {
     this.worldTransform(ctx, sx, sy);
 
     this.drawDecals(ctx);
+    this.drawWindowScenes(ctx);
     for (const pr of this.props) {
       const fade = clamp(1 - (pr.age - PROP_LIFE) / PROP_FADE, 0, 1);
       if (fade < 1) { ctx.save(); ctx.globalAlpha = fade; }
@@ -802,7 +917,8 @@ export class Game {
         circle(ctx, 0, 0, d.r);
         ctx.fill();
       } else {
-        const color = d.type === 'egg' ? '#fff6dc' : d.type === 'melon' ? '#e8405e' : 'rgba(10,40,70,0.35)';
+        const color = d.type === 'egg' ? '#fff6dc' : d.type === 'melon' ? '#e8405e'
+          : d.type === 'tea' ? 'rgba(150,80,20,0.45)' : 'rgba(10,40,70,0.35)';
         ctx.fillStyle = color;
         blob(ctx, d.r, d.pts);
         ctx.fill();
@@ -822,6 +938,66 @@ export class Game {
     }
   }
 
+  // جيران بيتفرجوا + الشخصيات اللي دخلت بيوتها
+  drawWindowScenes(ctx) {
+    const scenes = [];
+    for (const nb of this.neighbors || []) {
+      const cheer = this.cheerT > 0 || this.phase === 'over';
+      scenes.push({ side: nb.side, rect: windowRect(this.layout, nb.side, nb.floor, nb.n), def: nb.def, color: nb.def.outfitColor,
+        facing: nb.facing, seed: nb.seed, pose: cheer ? 'dance' : 'idle', hp: 100, lamp: '#ffd98a' });
+    }
+    for (const c of this.chars) {
+      if (!c.inside) continue;
+      const sad = !(this.phase === 'over' && c.team === this.winner);
+      scenes.push({ side: c.side, rect: windowRect(this.layout, c.side, c.floor, c.winN || 0), def: c.def,
+        color: this.teams[c.team].outfit || c.def.outfitColor, facing: c.facing, seed: c.seed,
+        pose: sad ? 'idle' : 'dance', hp: sad ? 10 : 100, lamp: '#ffe2b0', stains: c.stains, tag: this.teams[c.team].color });
+    }
+    for (const sc of scenes) this.drawWindowScene(ctx, sc);
+  }
+
+  drawWindowScene(ctx, sc) {
+    const { cx, top, w, h } = sc.rect;
+    const x = cx - w / 2;
+    const pal = this.layout.theme.pal[sc.side];
+    ctx.save();
+    // جوه الأوضة منوّرة
+    const g = ctx.createRadialGradient(cx, top + 18, 4, cx, top + 30, 60);
+    g.addColorStop(0, sc.lamp);
+    g.addColorStop(1, '#5e4126');
+    ctx.fillStyle = g;
+    ctx.fillRect(x, top, w, h);
+    ctx.beginPath();
+    ctx.rect(x, top, w, h);
+    ctx.clip();
+    drawCharacter(ctx, sc.def, {
+      x: cx - sc.facing * 2, y: top + h + 20, color: sc.color, facing: sc.facing, t: this.t, seed: sc.seed,
+      pose: sc.pose, hp: sc.hp, stains: sc.stains, scale: 1,
+    });
+    // انعكاس الإزاز
+    ctx.fillStyle = 'rgba(255,255,255,0.08)';
+    ctx.beginPath();
+    ctx.moveTo(x, top + h * 0.6); ctx.lineTo(x + w * 0.5, top); ctx.lineTo(x + w * 0.7, top); ctx.lineTo(x, top + h * 0.85);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+    // شيش مفتوح وبرواز
+    ctx.fillStyle = pal.shutter;
+    ctx.fillRect(x - 12, top, 9, h);
+    ctx.fillRect(x + w + 3, top, 9, h);
+    ctx.strokeStyle = pal.trim;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(x - 1.5, top - 1.5, w + 3, h + 3);
+    ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(cx, top); ctx.lineTo(cx, top + h * 0.18); ctx.stroke();
+    if (sc.tag) {
+      // علامة صغيرة بلون الفريق على العتبة
+      ctx.fillStyle = sc.tag;
+      ctx.fillRect(x + 4, top + h + 3, w - 8, 4);
+    }
+  }
+
   charPose(c) {
     if (c === this.active && (this.phase === 'aim' || this.phase === 'banner')) {
       return {
@@ -832,6 +1008,7 @@ export class Game {
         weaponColor: this.weapon === 'slipper' ? this.slipperColor : undefined,
       };
     }
+    if (this.phase === 'over' && c.team === this.winner && c.alive) return { pose: 'dance' };
     if (c.throwT < 1) return { pose: 'throw', aimAngle: c.aimAngle || 0 };
     return { pose: 'idle' };
   }
@@ -841,16 +1018,17 @@ export class Game {
     for (const c of list) {
       const pose = this.charPose(c);
       ctx.save();
-      let x = c.x, y = c.y;
+      const x = c.x, y = c.y;
+      let facing = c.facing;
       if (!c.alive) {
-        const k = c.koT / KO_TIME;
-        ctx.globalAlpha = clamp(1 - k * 1.1, 0, 1);
-        y -= k * 70;
-        x += Math.sin(k * 10) * 6;
+        // ماشي ناحية باب البلكونة وبيختفي جوه
+        if (c.koT > 0.35) facing = -c.facing;
+        ctx.globalAlpha = clamp(1 - (c.koT - 1.25) / 0.45, 0, 1);
       }
       drawCharacter(ctx, c.def, {
-        x, y, color: this.teams[c.team].outfit || c.def.outfitColor, facing: c.facing, t: this.t, seed: c.seed,
-        hp: c.hp, hitT: c.hitT, throwT: c.throwT, stains: c.stains, ko: !c.alive, ...pose,
+        x, y, color: this.teams[c.team].outfit || c.def.outfitColor, facing, t: this.t, seed: c.seed,
+        hp: c.hp, hitT: c.hitT, throwT: c.throwT, stains: c.stains, ...pose,
+        ...(c.alive ? {} : { pose: 'idle', hp: 5, hitT: c.koT < 0.35 ? 1 - c.koT / 0.35 : 0 }),
       });
       ctx.restore();
     }
@@ -978,6 +1156,30 @@ export class Game {
           ctx.fillStyle = `rgba(70,70,75,${0.45 * k})`;
           circle(ctx, q.x, q.y, q.size * (1.6 - k * 0.6));
           ctx.fill();
+          break;
+        case 'shard':
+          ctx.fillStyle = q.color;
+          ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+          ctx.lineWidth = 0.8;
+          ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.rot);
+          ctx.beginPath();
+          ctx.moveTo(-q.size, -q.size * 0.4); ctx.lineTo(q.size * 0.8, -q.size * 0.6); ctx.lineTo(q.size * 0.2, q.size * 0.7);
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          ctx.restore();
+          break;
+        case 'flower':
+          ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.rot);
+          ctx.fillStyle = q.color;
+          for (let i = 0; i < 5; i++) {
+            const a = (i / 5) * PI * 2;
+            circle(ctx, Math.cos(a) * 2.6, Math.sin(a) * 2.6, 2.1);
+            ctx.fill();
+          }
+          ctx.fillStyle = '#ffd166';
+          circle(ctx, 0, 0, 1.6);
+          ctx.fill();
+          ctx.restore();
           break;
         case 'chunk':
           ctx.fillStyle = '#5d4e41';

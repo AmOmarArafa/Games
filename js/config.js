@@ -33,31 +33,94 @@ export const PHYS = {
 export const MAX_HP = 100;
 
 // ===== الأسلحة =====
+// burst: بتتفرتك أول ما تخبط | shatter: بتتكسر لو الخبطة قوية | icon: حجم الأيقونة
 export const WEAPONS = {
   slipper: {
     name: 'شبشب', r: 13, dmg: 15, rest: 0.55, fric: 0.85, speed: 1.0, spin: 18,
-    ammo: Infinity, word: 'طاخ!', wordColor: '#1e88e5',
+    ammo: Infinity, word: 'طاخ!', wordColor: '#1e88e5', icon: 2.4,
   },
   egg: {
     name: 'بيضة', r: 11, dmg: 20, rest: 0.3, fric: 0.8, speed: 1.0, spin: 8,
-    ammo: 2, word: 'طرش!', wordColor: '#f4a300',
+    ammo: 2, word: 'طرش!', wordColor: '#f4a300', burst: 'egg', icon: 2.8,
+  },
+  waterBag: {
+    name: 'كيس مية', r: 12, dmg: 18, rest: 0.2, fric: 0.7, speed: 1.0, spin: 4,
+    ammo: 2, word: 'شلبط!', wordColor: '#0096c7', burst: 'water', splash: { r: 75, dmg: 10 }, icon: 2.6,
+  },
+  cup: {
+    name: 'كوباية شاي', r: 9, dmg: 14, rest: 0.3, fric: 0.8, speed: 1.05, spin: 10,
+    ammo: 2, word: 'تشششش!', wordColor: '#a8541c', shatter: { min: 140, colors: ['#d8eef5', '#b5651d', '#ffffff'] }, icon: 3,
+  },
+  ladle: {
+    name: 'مغرفة', r: 11, dmg: 12, rest: 0.5, fric: 0.85, speed: 1.05, spin: 16,
+    ammo: 2, word: 'تِك!', wordColor: '#607d8b', icon: 1.9,
+  },
+  brush: {
+    name: 'فرشة', r: 11, dmg: 12, rest: 0.5, fric: 0.85, speed: 1.0, spin: 14,
+    ammo: 2, word: 'بوك!', wordColor: '#8d5524', icon: 2.1,
+  },
+  pan: {
+    name: 'طاسة', r: 14, dmg: 30, rest: 0.45, fric: 0.85, speed: 0.92, spin: 12,
+    ammo: 1, word: 'طننننن!', wordColor: '#455a64', clang: true, icon: 1.7,
+  },
+  vase: {
+    name: 'فازة', r: 13, dmg: 25, rest: 0.3, fric: 0.8, speed: 0.95, spin: 6,
+    ammo: 1, word: 'كراش!', wordColor: '#2f6fb0', shatter: { min: 180, colors: ['#2f6fb0', '#f3efe6', '#e63946'], flowers: true }, icon: 2,
   },
   bucket: {
     name: 'جردل مية', r: 17, dmg: 25, splash: { r: 90, dmg: 12 }, rest: 0.35, fric: 0.8,
-    speed: 0.9, spin: 7, ammo: 1, word: 'شششش!', wordColor: '#0096c7',
+    speed: 0.9, spin: 7, ammo: 1, word: 'شششش!', wordColor: '#0096c7', icon: 2.2,
+  },
+  broom: {
+    name: 'مقشة', r: 16, dmg: 22, rest: 0.4, fric: 0.8, speed: 0.9, spin: 7,
+    ammo: 1, word: 'هوووب!', wordColor: '#b8860b', icon: 1.15,
   },
   watermelon: {
     name: 'بطيخة', r: 20, dmg: 35, rest: 0.3, fric: 0.75, speed: 0.85, spin: 5,
-    ammo: 1, word: 'بووف!', wordColor: '#d62828',
+    ammo: 1, word: 'بووف!', wordColor: '#d62828', icon: 1.9,
+  },
+  toilet: {
+    name: 'تواليت', r: 20, dmg: 45, rest: 0.25, fric: 0.75, speed: 0.78, spin: 4,
+    ammo: 1, word: 'طرااااخ!', wordColor: '#5c6b73', shatter: { min: 260, colors: ['#ffffff', '#dfe6ea', '#b0bec5'] }, icon: 1.55,
   },
   tnt: {
     name: 'TNT', r: 15, dmg: 50, blast: 120, fuse: 0.9, rest: 0.45, fric: 0.8,
-    speed: 0.95, spin: 9, ammo: 1, word: 'بووووم!', wordColor: '#ff6d00',
+    speed: 0.95, spin: 9, ammo: 1, word: 'بووووم!', wordColor: '#ff6d00', icon: 2.4,
   },
 };
-export const WEAPON_ORDER = ['slipper', 'egg', 'bucket', 'watermelon', 'tnt'];
+export const WEAPON_ORDER = [
+  'slipper', 'egg', 'waterBag', 'cup', 'ladle', 'brush', 'pan', 'vase', 'bucket', 'broom', 'watermelon', 'toilet', 'tnt',
+];
 
-// ===== ألوان الفرق =====
+// ===== الجيران اللي بيتفرجوا من الشبابيك =====
+export const NEIGHBORS = [
+  {
+    id: 'teta', body: 'f', build: 1.1, outfit: 'dress', outfitColor: '#4a3f5c',
+    skin: '#d9a07a', eyes: '#3a2414', hair: { style: 'hijab', color: '#d9d4c7' }, shoes: '#333',
+    extras: { glasses: true },
+  },
+  {
+    id: 'amm', body: 'm', build: 1.3, outfitColor: '#f5f5f5',
+    skin: '#c68a5e', eyes: '#3a2414', hair: { style: 'bald', color: '#9e9e9e' }, pants: '#333', shoes: '#333',
+    extras: { mustache: true },
+  },
+  {
+    id: 'kid', body: 'm', build: 0.9, headScale: 1.3, outfitColor: '#2a9d8f',
+    skin: '#e0a878', eyes: '#3a2414', hair: { style: 'short', color: '#1a1a1a' }, pants: '#333', shoes: '#333',
+    extras: { grin: true },
+  },
+  {
+    id: 'khala', body: 'f', build: 1.05, outfit: 'dress', outfitColor: '#2b6cb0',
+    skin: '#e8b48a', eyes: '#3a2414', hair: { style: 'hijab', color: '#b23a48' }, shoes: '#333',
+    extras: { lashes: true, blush: true, softSmile: true, lips: '#b5544f' },
+  },
+  {
+    id: 'shab', body: 'm', build: 1, outfitColor: '#e76f51',
+    skin: '#d19a6e', eyes: '#3a2414', hair: { style: 'curly', color: '#1b1b1b' }, pants: '#333', shoes: '#333',
+    extras: {},
+  },
+];
+
 // أول اختيار = كل شخصية بلبسها الأصلي زي الصورة
 export const TEAM_COLORS = [
   { id: 'orig', name: 'الأصلي', hex: null },

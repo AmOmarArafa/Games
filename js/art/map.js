@@ -18,8 +18,18 @@ export const MAPS = {
       L: { wall: '#e8c07a', trim: '#f7e4b8', dark: '#b88a45', inside: '#7a5a3a', shutter: '#3f7d5a' },
       R: { wall: '#e3a69c', trim: '#f8d9d2', dark: '#a8675f', inside: '#6e4743', shutter: '#2f6f8f' },
     },
-    signs: { L: { text: 'عصير قصب', color: '#b8322a' }, R: { text: 'فول وفلافل', color: '#1e6f5c' } },
-    awning: { L: '#d23c2f', R: '#1f7a6a' },
+    shops: {
+      L: [
+        { type: 'juice', text: 'عصير قصب', color: '#b8322a', awning: '#d23c2f' },
+        { type: 'pharmacy', text: 'صيدلية شروق الخياط', color: '#1b7a3e', awning: '#2e9e5b' },
+        { type: 'door' },
+      ],
+      R: [
+        { type: 'foul', text: 'فول وفلافل', color: '#1e6f5c', awning: '#1f7a6a' },
+        { type: 'market', text: 'ماركت المحروقي', color: '#c0392b', awning: '#e67e22' },
+        { type: 'door' },
+      ],
+    },
     taxi: 'alex',
   },
   cairo: {
@@ -29,15 +39,25 @@ export const MAPS = {
       L: { wall: '#d9c39c', trim: '#f2e5c9', dark: '#a28657', inside: '#665036', shutter: '#6b4426' },
       R: { wall: '#c6b49c', trim: '#ede2cf', dark: '#8c7b63', inside: '#5a4b3c', shutter: '#2f5d50' },
     },
-    signs: { L: { text: 'كشري', color: '#8a3b12' }, R: { text: 'فول وطعمية', color: '#255d2f' } },
-    awning: { L: '#2b6cb0', R: '#c0392b' },
+    shops: {
+      L: [
+        { type: 'koshary', text: 'كشري', color: '#8a3b12', awning: '#2b6cb0' },
+        { type: 'ironing', text: 'مكوجي', color: '#34495e', awning: '#5d6d7e' },
+        { type: 'door' },
+      ],
+      R: [
+        { type: 'foul', text: 'فول وطعمية', color: '#255d2f', awning: '#c0392b' },
+        { type: 'spice', text: 'عطارة', color: '#7d5a1e', awning: '#b9770e' },
+        { type: 'door' },
+      ],
+    },
     taxi: 'cairo',
   },
 };
 
 // ===== شكل العمارتين (إحداثيات العمارة الشمال، واليمين بتتعكس) =====
 function genSide(rnd) {
-  const gf = 110 + Math.round(rnd() * 30);            // الدور الأرضي
+  const gf = 132 + Math.round(rnd() * 20);            // الدور الأرضي (فيه محلات)
   const F = 462 + Math.round((rnd() - 0.5) * 30);      // خط الواجهة
   const rails = ['iron', 'bars', 'stone'];
   const floors = [];
@@ -73,6 +93,23 @@ export function slotX(layout, side, floor, slot) {
 }
 export function floorY(layout, side, floor) {
   return layout.sides[side].floors[floor - 1].slabTop;
+}
+// حدود الحركة جوه البلكونة
+export function balconyBounds(layout, side, floor) {
+  const f = layout.sides[side].floors[floor - 1];
+  const a = toWorldX(side, f.wall + 28), b = toWorldX(side, f.edge - 26);
+  return { min: Math.min(a, b), max: Math.max(a, b) };
+}
+// باب البلكونة (الشخصية بتدخل منه)
+export function doorX(layout, side, floor) {
+  return toWorldX(side, layout.sides[side].floors[floor - 1].wall + 33);
+}
+// شباك الواجهة رقم n جنب البلكونة (0 = الأقرب)
+export const WIN = { w: 54, h: 76 };
+export function windowRect(layout, side, floor, n) {
+  const s = layout.sides[side];
+  const f = s.floors[floor - 1];
+  return { cx: toWorldX(side, s.W0 - 78 - n * 112), top: f.openTop + 16, w: WIN.w, h: WIN.h };
 }
 
 // ===== التصادمات =====
@@ -439,22 +476,30 @@ export function drawBuildings(ctx, vr, layout) {
       ctx.translate(BUILD.MIRROR, 0);
       ctx.scale(-1, 1);
     }
-    building(ctx, layout.sides[side], th.pal[side], th.awning[side], th.id);
+    building(ctx, layout.sides[side], th.pal[side], th.shops[side], th.id);
     ctx.restore();
   }
   // يافطات المحلات (من غير عكس)
   for (const side of ['L', 'R']) {
     const s = layout.sides[side];
-    const sign = th.signs[side];
-    const w = 250;
-    const lx = s.F - w - 20;
-    const x = side === 'L' ? lx : BUILD.MIRROR - lx - w;
-    shopSign(ctx, x, s.floors[0].slabTop + SLAB + 6, w, sign.text, sign.color);
+    th.shops[side].forEach((shop, i) => {
+      if (!shop.text) return;
+      const { x0, w } = shopSlot(s, i);
+      const sw = w - 8;
+      const lx = x0 + 4;
+      const x = side === 'L' ? lx : BUILD.MIRROR - lx - sw;
+      shopSign(ctx, x, G - 113, sw, shop.text, shop.color);
+    });
   }
   drawTaxi(ctx, th.taxi);
 }
 
-function building(ctx, s, p, awningColor, mapId) {
+function shopSlot(s, i) {
+  const x1 = s.F - 6 - i * 156;
+  return { x0: x1 - 144, x1, w: 144 };
+}
+
+function building(ctx, s, p, shops, mapId) {
   const rnd = seeded(s.seed);
   const left = -800;
   const { F, W0, roofY } = s;
@@ -608,45 +653,161 @@ function building(ctx, s, p, awningColor, mapId) {
   const gTop = s.floors[0].slabTop;
   ctx.fillStyle = shade(p.wall, -0.08);
   ctx.fillRect(left, gTop + 7, F - left, G - gTop - 7);
-  // مدخل العمارة
-  ctx.fillStyle = '#5a3520';
-  rr(ctx, 40, G - 92, 70, 92, 30);
-  ctx.fill();
-  ctx.fillStyle = '#7b4a2a';
-  ctx.fillRect(46, G - 80, 28, 78);
-  ctx.fillRect(76, G - 80, 28, 78);
-  ctx.fillStyle = '#e0b04a';
-  circle(ctx, 72, G - 42, 2.5); ctx.fill();
-  circle(ctx, 79, G - 42, 2.5); ctx.fill();
-  // المحل
-  const sx = F - 270;
-  ctx.fillStyle = '#3a2a1e';
-  ctx.fillRect(sx, G - 72, 262, 72);
-  ctx.fillStyle = 'rgba(255,230,160,0.55)';
-  ctx.fillRect(sx + 10, G - 64, 118, 54);
-  ctx.fillStyle = mapId === 'cairo' ? '#d9a44a' : '#8bc34a';
-  for (let i = 0; i < 6; i++) {
-    rr(ctx, sx + 18 + i * 18, G - 40, 10, 16, 2);
+  shops.forEach((shop, i) => shopFront(ctx, shopSlot(s, i), shop, p));
+}
+
+function shopFront(ctx, slot, shop, p) {
+  const { x0, w } = slot;
+  if (shop.type === 'door') {
+    // مدخل العمارة
+    const dx = x0 + w / 2 - 36;
+    ctx.fillStyle = p.trim;
+    rr(ctx, dx - 6, G - 100, 84, 100, 34);
     ctx.fill();
+    ctx.fillStyle = '#5a3520';
+    rr(ctx, dx, G - 94, 72, 94, 30);
+    ctx.fill();
+    ctx.fillStyle = '#7b4a2a';
+    ctx.fillRect(dx + 6, G - 80, 28, 78);
+    ctx.fillRect(dx + 38, G - 80, 28, 78);
+    ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(dx + 10, G - 74, 20, 30);
+    ctx.strokeRect(dx + 42, G - 74, 20, 30);
+    ctx.fillStyle = '#e0b04a';
+    circle(ctx, dx + 32, G - 40, 2.5); ctx.fill();
+    circle(ctx, dx + 40, G - 40, 2.5); ctx.fill();
+    return;
   }
-  ctx.fillStyle = '#6d4c41';
-  ctx.fillRect(sx + 10, G - 24, 118, 4);
-  ctx.fillStyle = '#9aa0a6';
-  ctx.fillRect(sx + 138, G - 72, 118, 40);
-  ctx.strokeStyle = 'rgba(0,0,0,0.25)';
-  ctx.lineWidth = 1;
-  for (let y = G - 70; y < G - 32; y += 5) {
-    ctx.beginPath(); ctx.moveTo(sx + 138, y); ctx.lineTo(sx + 256, y); ctx.stroke();
+  // الواجهة
+  ctx.fillStyle = '#3a2a1e';
+  ctx.fillRect(x0, G - 62, w, 62);
+  const ix = x0 + 6, iy = G - 56, iw = w - 12, ih = 50;
+  ctx.fillStyle = 'rgba(255,232,170,0.6)';
+  ctx.fillRect(ix, iy, iw, ih);
+  const shelf = (y) => { ctx.fillStyle = '#6d4c41'; ctx.fillRect(ix, y, iw, 3); };
+  switch (shop.type) {
+    case 'juice':
+    case 'koshary': {
+      shelf(iy + 30);
+      for (let i = 0; i < 7; i++) {
+        ctx.fillStyle = shop.type === 'juice' ? '#8bc34a' : '#d9a44a';
+        rr(ctx, ix + 6 + i * 18, iy + 14, 10, 16, 2);
+        ctx.fill();
+      }
+      if (shop.type === 'juice') {
+        ctx.strokeStyle = '#7a9a3a';
+        ctx.lineWidth = 3;
+        for (let i = 0; i < 4; i++) {
+          ctx.beginPath(); ctx.moveTo(ix + iw - 8 - i * 6, iy + ih); ctx.lineTo(ix + iw - 14 - i * 6, iy + 2); ctx.stroke();
+        }
+      }
+      break;
+    }
+    case 'pharmacy': {
+      ctx.fillStyle = '#eef6f0';
+      ctx.fillRect(ix, iy, iw, ih);
+      for (const y of [iy + 14, iy + 30, iy + 46]) {
+        shelf(y);
+        for (let i = 0; i < 9; i++) {
+          ctx.fillStyle = ['#e63946', '#1d7fd1', '#2a9d6f', '#f2c230'][(i + y) % 4];
+          ctx.fillRect(ix + 5 + i * 14, y - 9, 9, 9);
+        }
+      }
+      // صليب أخضر
+      ctx.fillStyle = '#1b9e4b';
+      ctx.fillRect(x0 + w - 26, G - 92, 8, 22);
+      ctx.fillRect(x0 + w - 33, G - 85, 22, 8);
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(x0 + w - 26, G - 92, 8, 22);
+      break;
+    }
+    case 'tailor':
+    case 'ironing': {
+      // أتواب قماش ومانيكان / هدوم متعلقة
+      const cols = ['#c0392b', '#2980b9', '#27ae60', '#f39c12', '#8e44ad', '#ecf0f1'];
+      if (shop.type === 'tailor') {
+        for (let i = 0; i < 6; i++) {
+          ctx.fillStyle = cols[i];
+          ctx.fillRect(ix + 4 + i * 11, iy + 6, 9, ih - 8);
+        }
+        ctx.fillStyle = '#d7c4a5';
+        ellipse(ctx, ix + iw - 22, iy + 22, 10, 14);
+        ctx.fill();
+        ctx.fillRect(ix + iw - 23, iy + 36, 2, 14);
+        circle(ctx, ix + iw - 22, iy + 6, 4);
+        ctx.fill();
+      } else {
+        ctx.strokeStyle = '#555';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(ix, iy + 6); ctx.lineTo(ix + iw, iy + 6); ctx.stroke();
+        for (let i = 0; i < 7; i++) {
+          ctx.fillStyle = cols[i % cols.length];
+          rr(ctx, ix + 4 + i * 18, iy + 8, 14, 26, 3);
+          ctx.fill();
+        }
+        ctx.fillStyle = '#444';
+        ctx.beginPath();
+        ctx.moveTo(ix + 20, iy + ih - 4); ctx.lineTo(ix + 40, iy + ih - 4); ctx.lineTo(ix + 34, iy + ih - 12); ctx.lineTo(ix + 24, iy + ih - 12);
+        ctx.closePath();
+        ctx.fill();
+      }
+      break;
+    }
+    case 'foul': {
+      // قِدرة فول
+      ctx.fillStyle = '#b87333';
+      ctx.strokeStyle = '#6d4520';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(ix + 20, iy + 18);
+      ctx.quadraticCurveTo(ix + 10, iy + 46, ix + 36, iy + ih);
+      ctx.lineTo(ix + 50, iy + ih);
+      ctx.quadraticCurveTo(ix + 76, iy + 46, ix + 66, iy + 18);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillRect(ix + 36, iy + 10, 14, 9);
+      shelf(iy + 30);
+      for (let i = 0; i < 3; i++) {
+        ctx.fillStyle = '#c68642';
+        circle(ctx, ix + 92 + i * 12, iy + 24, 5);
+        ctx.fill();
+      }
+      break;
+    }
+    case 'market':
+    case 'spice': {
+      for (const y of [iy + 16, iy + 32]) {
+        shelf(y);
+        for (let i = 0; i < 10; i++) {
+          ctx.fillStyle = ['#e74c3c', '#f1c40f', '#3498db', '#2ecc71', '#e67e22'][(i * 3 + y) % 5];
+          ctx.fillRect(ix + 4 + i * 12.5, y - 11, 9, 11);
+        }
+      }
+      // صناديق قدام
+      ctx.fillStyle = '#8d6e3f';
+      ctx.fillRect(x0 + 4, G - 14, 40, 14);
+      ctx.fillRect(x0 + w - 44, G - 14, 40, 14);
+      ctx.fillStyle = shop.type === 'market' ? '#f39c12' : '#c0392b';
+      for (let i = 0; i < 5; i++) {
+        circle(ctx, x0 + 10 + i * 7, G - 16, 3.8); ctx.fill();
+        circle(ctx, x0 + w - 38 + i * 7, G - 16, 3.8); ctx.fill();
+      }
+      break;
+    }
   }
   // تندة
-  const aw = { x: sx - 10, y: G - 94, w: 290, h: 24 };
-  for (let i = 0; i < 12; i++) {
-    ctx.fillStyle = i % 2 === 0 ? awningColor : '#fafafa';
-    const x = aw.x + (i * aw.w) / 12;
+  const aw = { x: x0 - 4, y: G - 86, w: w + 8, h: 22 };
+  const n = 10;
+  for (let i = 0; i < n; i++) {
+    ctx.fillStyle = i % 2 === 0 ? shop.awning : '#fafafa';
+    const x = aw.x + (i * aw.w) / n;
     ctx.beginPath();
     ctx.moveTo(x, aw.y);
-    ctx.lineTo(x + aw.w / 12, aw.y);
-    ctx.lineTo(x + aw.w / 12 + 3, aw.y + aw.h);
+    ctx.lineTo(x + aw.w / n, aw.y);
+    ctx.lineTo(x + aw.w / n + 3, aw.y + aw.h);
     ctx.lineTo(x + 3, aw.y + aw.h);
     ctx.closePath();
     ctx.fill();
@@ -725,7 +886,7 @@ function windowUnit(ctx, cx, top, p, rnd, mapId) {
 
 // يافطة مكتوبة بخط رقعة كأنها مرسومة بالإيد
 function shopSign(ctx, x, y, w, text, color) {
-  const h = 28;
+  const h = 24;
   ctx.save();
   ctx.translate(x + w / 2, y + h / 2);
   ctx.rotate(-0.012);
@@ -735,7 +896,12 @@ function shopSign(ctx, x, y, w, text, color) {
   ctx.lineWidth = 2;
   ctx.strokeRect(-w / 2 + 3, -h / 2 + 3, w - 6, h - 6);
   ctx.fillStyle = '#fff6df';
-  ctx.font = 'bold 22px "Aref Ruqaa", "Rakkas", serif';
+  let fs = 21;
+  ctx.font = `bold ${fs}px "Aref Ruqaa", "Rakkas", serif`;
+  while (ctx.measureText(text).width > w - 14 && fs > 11) {
+    fs -= 1;
+    ctx.font = `bold ${fs}px "Aref Ruqaa", "Rakkas", serif`;
+  }
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.direction = 'rtl';
