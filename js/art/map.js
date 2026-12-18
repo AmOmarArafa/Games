@@ -227,8 +227,10 @@ export function drawFar(ctx, vr, layout) {
   ctx.fillRect(x0, CORNICHE_BOTTOM, x1 - x0, bottom - CORNICHE_BOTTOM + 2);
   ctx.fillStyle = 'rgba(255,255,255,0.78)';
   for (let x = Math.floor(x0 / 90) * 90; x < x1; x += 90) ctx.fillRect(x, 784, 46, 4);
+  // رصيف: إسكندرية أصفر وإسود، القاهرة أبيض وإسود
+  const curbLight = id === 'cairo' ? '#f2f2f2' : '#f2c230';
   for (let x = Math.floor(x0 / 40) * 40; x < x1; x += 40) {
-    ctx.fillStyle = (Math.round(x / 40) % 2 === 0) ? '#f2f2f2' : '#222';
+    ctx.fillStyle = (Math.round(x / 40) % 2 === 0) ? curbLight : '#222';
     ctx.fillRect(x, G - 2, 40, 12);
   }
   ctx.fillStyle = '#8a8478';
