@@ -3,7 +3,19 @@
   "headers": [
     {
       "source": "/(.*)\\.(js|css|svg|webmanifest)",
-      "headers": [{ "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        }
+      ]
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/rooftop",
+      "destination": "/rooftop/",
+      "permanent": false
     }
   ]
 }
