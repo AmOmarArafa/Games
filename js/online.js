@@ -231,6 +231,7 @@ export function createOnline(game, ui) {
       case 'turn': game.remoteTurn(d); break;
       case 'over': game.remoteOver(d.winner, d.snap); break;
       case 'step': if (allowed) game.stepMove(d.dir, true); break;
+      case 'goto': if (allowed) game.gotoBalcony(d.floor, true); break;
       case 'weapon': if (allowed) game.selectWeapon(d.type, true); break;
       case 'aim': if (allowed) game.remoteAimUpdate(d); break;
       case 'throw': if (allowed) game.throwWeapon(d.angle, d.power, d); break;

@@ -13,6 +13,8 @@ export const ICON = {
   back: SVG('<path d="M9 5l7 7-7 7"/>'),
   left: SVG('<path d="M15 5l-7 7 7 7"/>'),
   right: SVG('<path d="M9 5l7 7-7 7"/>'),
+  up: SVG('<path d="M5 15l7-7 7 7"/>'),
+  down: SVG('<path d="M5 9l7 7 7-7"/>'),
   dice: SVG('<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.2" fill="currentColor"/><circle cx="15" cy="15" r="1.2" fill="currentColor"/><circle cx="15" cy="9" r="1.2" fill="currentColor"/><circle cx="9" cy="15" r="1.2" fill="currentColor"/>'),
   pen: SVG('<path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/>', 'class="pen"'),
   sound: SVG('<path d="M4 10v4h4l5 4V6L8 10z"/><path d="M17 9c1.5 1.5 1.5 4.5 0 6"/>'),
@@ -316,6 +318,8 @@ export function createUI(game) {
   $('btnPause').onclick = () => { sfx.click(); pause(); };
   $('mvLeft').onclick = () => game.stepMove(-1);
   $('mvRight').onclick = () => game.stepMove(1);
+  $('mvUp').onclick = () => game.floorMove(1);
+  $('mvDown').onclick = () => game.floorMove(-1);
   $('btnResume').onclick = () => { sfx.click(); hide($('pause')); game.paused = false; };
   $('btnRestart').onclick = () => { sfx.click(); startMatch(); };
   $('btnQuit').onclick = () => { sfx.click(); if (game.net) online?.leave(); else toMenu(); };
@@ -423,6 +427,8 @@ export function createUI(game) {
     bar.querySelector('.wbtn.active')?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
     $('mvLeft').disabled = !game.canStep(-1);
     $('mvRight').disabled = !game.canStep(1);
+    $('mvUp').disabled = !game.canFloorMove(1);
+    $('mvDown').disabled = !game.canFloorMove(-1);
     const left = game.phase === 'aim' ? game.stepsLeft : 0;
     $('mvLeft').dataset.n = $('mvRight').dataset.n = left > 0 ? AR(left) : '';
   }
@@ -453,7 +459,7 @@ export function createUI(game) {
     hide($('hint'));
     $('weaponBar').innerHTML = '';
     $('wLabel').textContent = '';
-    $('mvLeft').disabled = $('mvRight').disabled = true;
+    $('mvLeft').disabled = $('mvRight').disabled = $('mvUp').disabled = $('mvDown').disabled = true;
     const team = g.teams[winner];
     $('overTitle').textContent = `${team.name} كسب!`;
     const on = !!g.net;
@@ -486,6 +492,15 @@ export function createUI(game) {
     hide($('banner'));
     renderWeapons();
     updateHint();
+    // نصيحة مرة واحدة عن تغيير البلكونة
+    if (game.isMyTurn() && !game.demo) {
+      let seen = false;
+      try { seen = localStorage.getItem('bb_balc_tip') === '1'; } catch (e) { /* تجاهل */ }
+      if (!seen) {
+        try { localStorage.setItem('bb_balc_tip', '1'); } catch (e) { /* تجاهل */ }
+        toast('جديد: اطلع أو انزل دور بالأسهم، أو دوس على أي بلكونة فاضية في عمارتك');
+      }
+    }
   };
   game.hooks.onAimStart = () => {
     if (!hintSeen) {

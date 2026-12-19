@@ -453,6 +453,9 @@ svg { display: block; }
 .w-label:empty { display: none; }
 .shelf-row { display: flex; align-items: center; gap: 8px; direction: ltr; }
 .move-btn { position: relative; width: 40px; height: 40px; }
+.floor-btns { display: flex; flex-direction: column; gap: 4px; }
+.floor-btn { width: 32px; height: 26px; border-radius: 9px; }
+.floor-btn svg { width: 18px; height: 18px; }
 .move-btn:disabled { opacity: 0.35; cursor: not-allowed; }
 .move-btn[data-n]:not([data-n=""])::after {
   content: attr(data-n);
@@ -615,6 +618,8 @@ svg { display: block; }
   .picker-grid .slot canvas { width: 62px; height: 64px; }
   .wbtn { width: 42px; height: 42px; }
   .move-btn { width: 34px; height: 34px; }
+  .floor-btn { width: 28px; height: 22px; }
+  .floor-btns { gap: 3px; }
   .round-btn { width: 30px; height: 30px; }
   .round-btn svg { width: 14px; height: 14px; }
   .turn-chip { font-size: 14px; }

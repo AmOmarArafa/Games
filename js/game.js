@@ -4,7 +4,7 @@ import {
 } from './config.js';
 import {
   drawFar, drawAnimated, drawBuildings, drawForeground, getColliders, makeLayout, slotX, floorY,
-  doorX, windowRect, balconyBounds,
+  doorX, windowRect, balconyBounds, balconyRect,
 } from './art/map.js';
 import { drawCharacter } from './art/characters.js';
 import { drawWeapon, star } from './art/weapons.js';
@@ -16,6 +16,9 @@ const PI = Math.PI;
 const AIM_MIN = -75 * PI / 180; // أقصى زاوية لفوق
 const AIM_MAX = 35 * PI / 180;  // أقصى زاوية لتحت
 const KO_TIME = 1.7;      // وقت دخول الشخصية بيتها
+const RELOC_IN = 0.55;    // تغيير البلكونة: ماشي لحد الباب
+const RELOC_GAP = 0.3;    // جوه البيت
+const RELOC_OUT = 0.5;    // طالع من باب البلكونة الجديدة
 const PROP_LIFE = 6;      // السلاح اللي وقع بيفضل الثواني دي
 const PROP_FADE = 1.2;    // وبعدها بيختفي تدريجي
 const SLIPPER_COLORS = ['#1e88e5', '#e53935', '#43a047', '#fdd835', '#ec407a', '#8e24aa', '#fb8c00', '#37474f', '#00acc1'];
@@ -289,7 +292,7 @@ export class Game {
       active: this.chars.indexOf(this.active),
       slipperColor: this.slipperColor,
       chars: this.chars.map(c => ({
-        hp: c.hp, alive: c.alive, x: Math.round(c.tx * 10) / 10, slot: c.slot, ammo: { ...c.ammo, slipper: 0 },
+        hp: c.hp, alive: c.alive, x: Math.round(c.tx * 10) / 10, slot: c.slot, floor: c.floor, ammo: { ...c.ammo, slipper: 0 },
         winN: c.winN ?? null, dmg: c.dmgDealt,
       })),
     };
@@ -301,6 +304,12 @@ export class Game {
       if (!c) return;
       c.hp = d.hp;
       c.dmgDealt = d.dmg ?? c.dmgDealt;
+      if (d.floor && (d.floor !== c.floor || c.reloc)) {
+        c.reloc = null;
+        c.floor = d.floor;
+        c.y = floorY(this.layout, c.side, d.floor);
+        c.x = c.tx = d.x;
+      }
       for (const k of Object.keys(d.ammo)) if (k !== 'slipper') c.ammo[k] = d.ammo[k];
       if (c.alive && !d.alive) {
         // الشخصية خرجت عند صاحب الأوضة: ندخلها بيتها على طول
@@ -354,7 +363,7 @@ export class Game {
 
   // ===== الحركة: خطوة أو اتنين كل دور =====
   canStep(dir, remote = false) {
-    if (this.phase !== 'aim' || this.paused || this.aim || !this.active || !(this.stepsLeft > 0)) return false;
+    if (this.phase !== 'aim' || this.paused || this.aim || !this.active || this.active.reloc || !(this.stepsLeft > 0)) return false;
     if (!remote && !this.isMyTurn()) return false;
     const c = this.active;
     const b = balconyBounds(this.layout, c.side, c.floor);
@@ -363,6 +372,7 @@ export class Game {
   }
 
   stepMove(dir, remote = false) {
+    this.remoteReady(remote);
     if (!this.canStep(dir, remote)) return false;
     const c = this.active;
     const b = balconyBounds(this.layout, c.side, c.floor);
@@ -374,8 +384,129 @@ export class Game {
     return true;
   }
 
+  // حركة جاية من اللاعب التاني وإحنا لسه بنعرض إعلان الدور: نبدأ الدور على طول
+  remoteReady(remote) {
+    if (remote && this.phase === 'banner') {
+      this.phase = 'aim';
+      this.hooks.onAimReady?.(this);
+    }
+  }
+
+  // ===== تغيير البلكونة: تطلع أو تنزل أو تختار أي بلكونة في عمارة فريقك =====
+  floorCount(c) { return this.layout.sides[c.side].floors.length; }
+
+  // البلكونة فيها مكان؟ (كل بلكونة تشيل اتنين بالكتير)
+  balconyFree(c, floor) {
+    if (!c || !(floor >= 1 && floor <= this.floorCount(c)) || floor === c.floor) return false;
+    return this.chars.filter(o => o !== c && o.alive && o.side === c.side && o.floor === floor).length < 2;
+  }
+
+  canGoto(floor, remote = false) {
+    const c = this.active;
+    if (this.phase !== 'aim' || this.aim || !c || c.reloc || !c.alive) return false;
+    if (!remote && (this.paused || !this.isMyTurn())) return false;
+    return this.balconyFree(c, floor);
+  }
+
+  // أقرب بلكونة فاضية فوق (1) أو تحت (-1)
+  floorTarget(dir) {
+    const c = this.active;
+    if (!c) return 0;
+    for (let f = c.floor + dir; f >= 1 && f <= this.floorCount(c); f += dir) if (this.balconyFree(c, f)) return f;
+    return 0;
+  }
+  canFloorMove(dir) { const f = this.floorTarget(dir); return !!f && this.canGoto(f); }
+  floorMove(dir) { const f = this.floorTarget(dir); return f ? this.gotoBalcony(f) : false; }
+
+  gotoBalcony(floor, remote = false) {
+    this.remoteReady(remote);
+    if (!this.canGoto(floor, remote)) return false;
+    const c = this.active;
+    c.reloc = {
+      t: 0, to: floor, fromX: c.x,
+      door1: doorX(this.layout, c.side, c.floor), door2: doorX(this.layout, c.side, floor),
+      toX: slotX(this.layout, c.side, floor, 'front'), moved: false, alpha: 1, flip: true,
+    };
+    c.tx = c.x;
+    this.tapFloor = 0;
+    if (!remote) sfx.click();
+    sfx.step();
+    if (!remote && this.net) this.net.send('goto', { floor });
+    this.hooks.onWeapons?.(this);
+    return true;
+  }
+
+  // الشخصية بتوصل البلكونة الجديدة: صاحبها اللي هناك يرجع ورا
+  landReloc(c, floor) {
+    c.floor = floor;
+    c.y = floorY(this.layout, c.side, floor);
+    const other = this.chars.find(o => o !== c && o.alive && o.side === c.side && o.floor === floor && o.slot === 'front');
+    if (other) {
+      other.slot = 'back';
+      other.tx = slotX(this.layout, other.side, other.floor, 'back');
+    }
+    c.slot = 'front';
+  }
+
+  stepReloc(c, dt) {
+    const r = c.reloc;
+    r.t += dt;
+    const ease = (k) => k * k * (3 - 2 * k);
+    if (r.t < RELOC_IN) {
+      const k = r.t / RELOC_IN;
+      c.x = lerp(r.fromX, r.door1, ease(k));
+      r.alpha = clamp((RELOC_IN - r.t) / 0.18, 0, 1);
+      r.flip = true;
+    } else if (r.t < RELOC_IN + RELOC_GAP) {
+      if (!r.moved) { r.moved = true; this.landReloc(c, r.to); sfx.step(); }
+      c.x = r.door2;
+      r.alpha = 0;
+    } else {
+      if (!r.moved) { r.moved = true; this.landReloc(c, r.to); }
+      const k = clamp((r.t - RELOC_IN - RELOC_GAP) / RELOC_OUT, 0, 1);
+      c.x = lerp(r.door2, r.toX, ease(k));
+      r.alpha = clamp((r.t - RELOC_IN - RELOC_GAP) / 0.18, 0, 1);
+      r.flip = false;
+      if (k >= 1) {
+        c.reloc = null;
+        c.x = c.tx = r.toX;
+        this.hooks.onWeapons?.(this);
+        return;
+      }
+    }
+    c.tx = c.x;
+  }
+
+  // لو رسالة الرمية وصلت قبل ما الحركة تخلص عند حد تاني
+  finishReloc(c, floor) {
+    if (c.reloc) {
+      const r = c.reloc;
+      c.reloc = null;
+      if (!r.moved) this.landReloc(c, r.to);
+      c.x = c.tx = r.toX;
+    }
+    if (floor && c.floor !== floor) {
+      this.landReloc(c, floor);
+      c.x = c.tx = slotX(this.layout, c.side, floor, 'front');
+    }
+  }
+
+  // أنهي بلكونة في عمارتي تحت الصباع؟
+  balconyAt(cssX, cssY) {
+    const c = this.active;
+    if (!c) return 0;
+    const p = this.toWorld(cssX, cssY);
+    const pad = 14;
+    for (let f = 1; f <= this.floorCount(c); f++) {
+      const r = balconyRect(this.layout, c.side, f);
+      if (p.x >= r.x - pad && p.x <= r.x + r.w + pad && p.y >= r.y - pad && p.y <= r.y + r.h + pad) return f;
+    }
+    return 0;
+  }
+
   // ===== الأسلحة =====
   selectWeapon(type, remote = false) {
+    this.remoteReady(remote);
     if (this.phase !== 'aim' || !this.active) return false;
     if (!remote && !this.isMyTurn()) return false;
     const a = this.active.ammo[type];
@@ -388,7 +519,7 @@ export class Game {
   }
 
   // ===== التصويب =====
-  canAim() { return this.phase === 'aim' && !this.paused && this.active && this.isMyTurn(); }
+  canAim() { return this.phase === 'aim' && !this.paused && this.active && !this.active.reloc && this.isMyTurn(); }
 
   pointerDown(cssX, cssY) {
     if (this.phase === 'banner' && this.phaseT > 0.35) {
@@ -396,6 +527,8 @@ export class Game {
       this.hooks.onAimReady?.(this);
     }
     if (!this.canAim()) return false;
+    const bf = this.balconyAt(cssX, cssY);
+    this.tapFloor = bf && this.balconyFree(this.active, bf) ? bf : 0;
     this.aim = { sx: cssX, sy: cssY, cx: cssX, cy: cssY, angle: -0.2, power: 0 };
     this.updateAim();
     this.hooks.onAimStart?.(this);
@@ -423,8 +556,13 @@ export class Game {
     if (a.power < 0.1) {
       if (this.net) this.net.send('aim', { cancel: true });
       this.hooks.onAimCancel?.(this);
+      // لمسة على بلكونة فاضية في عمارتك = روح هناك
+      const moved = Math.hypot(a.cx - a.sx, a.cy - a.sy);
+      if (this.tapFloor && moved < 12) this.gotoBalcony(this.tapFloor);
+      this.tapFloor = 0;
       return;
     }
+    this.tapFloor = 0;
     this.throwWeapon(a.angle, a.power);
   }
 
@@ -462,13 +600,14 @@ export class Game {
     if (remote) {
       this.weapon = remote.weapon;
       this.slipperColor = remote.color || this.slipperColor;
+      if (c.reloc || (remote.floor && remote.floor !== c.floor)) this.finishReloc(c, remote.floor);
       if (Number.isFinite(remote.x)) c.x = c.tx = remote.x;
     }
     const type = this.weapon;
     const w = WEAPONS[type];
     if (!(c.ammo[type] > 0)) return;
     if (!remote && this.net) {
-      this.net.send('throw', { angle, power, weapon: type, color: this.slipperColor, x: c.x });
+      this.net.send('throw', { angle, power, weapon: type, color: this.slipperColor, x: c.x, floor: c.floor });
     }
     this.remoteAim = null;
     const sp = this.releasePoint(c, angle);
@@ -540,7 +679,8 @@ export class Game {
     this.phaseT = (this.phaseT || 0) + dt;
 
     for (const c of this.chars) {
-      if (c.x !== c.tx) {
+      if (c.reloc) this.stepReloc(c, dt);
+      else if (c.x !== c.tx) {
         const d = c.tx - c.x;
         const step = 110 * dt;
         c.x = Math.abs(d) <= step ? c.tx : c.x + Math.sign(d) * step;
@@ -755,8 +895,13 @@ export class Game {
       c.tx = c.x;
       c.doorX = doorX(this.layout, c.side, c.floor);
       // الشباك اللي هيبان منه جوه البيت
-      const taken = this.chars.filter(o => o !== c && o.side === c.side && o.floor === c.floor && o.winN !== undefined).length;
-      c.winN = taken;
+      const used = new Set([
+        ...this.chars.filter(o => o !== c && o.side === c.side && o.floor === c.floor && o.winN != null).map(o => o.winN),
+        ...(this.neighbors || []).filter(nb => nb.side === c.side && nb.floor === c.floor).map(nb => nb.n),
+      ]);
+      let wn = 0;
+      while (used.has(wn)) wn++;
+      c.winN = wn;
       this.floaters.push({ text: 'دخل البيت!', x: c.x, y: c.y - 125, vy: -40, life: 1.6, max: 1.6, color: '#ffffff', size: 22, word: true });
       this.neighborSays(['يا لهوي!', 'يا ساتر!', 'ههههه', 'اجري!'][Math.floor(Math.random() * 4)]);
       sfx.ko();
@@ -1034,6 +1179,7 @@ export class Game {
     ctx.drawImage(this.layers.fore, sx * this.dpr, sy * this.dpr);
     this.worldTransform(ctx, sx, sy);
 
+    this.drawBalconyMarks(ctx);
     this.drawParticles(ctx);
     this.drawLabels(ctx);
     this.drawAim(ctx);
@@ -1079,6 +1225,48 @@ export class Game {
           }
         }
       }
+      ctx.restore();
+    }
+  }
+
+  // علامة على البلكونات الفاضية اللي تقدر تروحلها في دورك
+  drawBalconyMarks(ctx) {
+    const c = this.active;
+    if (!c || this.phase !== 'aim' || this.aim || c.reloc || !this.isMyTurn() || this.paused) return;
+    const col = SIDE_ACCENT[c.side === 'L' ? 0 : 1];
+    const pulse = 0.55 + 0.45 * Math.sin(this.t * 4);
+    for (let f = 1; f <= this.floorCount(c); f++) {
+      if (!this.balconyFree(c, f)) continue;
+      const r = balconyRect(this.layout, c.side, f);
+      // العلامة برا البلكونة ناحية الشارع، علشان ما تغطيش على اللي واقف هناك
+      const cx = c.side === 'L' ? r.x + r.w + 20 : r.x - 20, cy = r.y + r.h * 0.55;
+      const up = f > c.floor;
+      ctx.save();
+      ctx.globalAlpha = 0.35 + 0.4 * pulse;
+      ctx.setLineDash([7, 6]);
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = '#fffaf0';
+      rr(ctx, r.x + 6, r.y + 6, r.w - 12, r.h - 10, 8);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 0.85;
+      circle(ctx, cx, cy, 14);
+      ctx.fillStyle = col;
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = '#fffaf0';
+      ctx.stroke();
+      const d = up ? -1 : 1; // سهم لفوق أو لتحت
+      const tip = cy + d * 7, tail = cy - d * 7;
+      ctx.beginPath();
+      ctx.moveTo(cx, tail);
+      ctx.lineTo(cx, tip);
+      ctx.moveTo(cx - 6, cy + d * 1);
+      ctx.lineTo(cx, tip);
+      ctx.lineTo(cx + 6, cy + d * 1);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.stroke();
       ctx.restore();
     }
   }
@@ -1166,6 +1354,11 @@ export class Game {
       ctx.save();
       const x = c.x, y = c.y;
       let facing = c.facing;
+      if (c.reloc) {
+        // داخل من باب البلكونة وطالع من باب البلكونة التانية
+        if (c.reloc.flip) facing = -c.facing;
+        ctx.globalAlpha = c.reloc.alpha;
+      }
       if (!c.alive) {
         // ماشي ناحية باب البلكونة وبيختفي جوه
         if (c.koT > 0.35) facing = -c.facing;

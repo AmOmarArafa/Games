@@ -100,6 +100,12 @@ export function balconyBounds(layout, side, floor) {
   const a = toWorldX(side, f.wall + 28), b = toWorldX(side, f.edge - 26);
   return { min: Math.min(a, b), max: Math.max(a, b) };
 }
+// مساحة البلكونة نفسها (علشان اللمس)
+export function balconyRect(layout, side, floor) {
+  const f = layout.sides[side].floors[floor - 1];
+  const a = toWorldX(side, f.wall), b = toWorldX(side, f.edge);
+  return { x: Math.min(a, b), y: f.openTop, w: Math.abs(b - a), h: f.slabTop - f.openTop };
+}
 // باب البلكونة (الشخصية بتدخل منه)
 export function doorX(layout, side, floor) {
   return toWorldX(side, layout.sides[side].floors[floor - 1].wall + 33);
