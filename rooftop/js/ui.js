@@ -14,8 +14,10 @@ const SND_OFF = '<svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10z"/><path
 export function createUI(game, input, portraits) {
   const ui = { online: null, mode: 'menu', portraits };
   const pic = (id) => portraits[id] || '';
-  let practice = { me: 'omar', bot: 'dina', level: 0.65 };
+  let practice = { me: 'nadara', bot: 'shanta', level: 0.65 };
   try { Object.assign(practice, JSON.parse(localStorage.getItem('rb_practice') || '{}')); } catch (e) { /* تجاهل */ }
+  if (!CHAR_BY_ID[practice.me]) practice.me = 'nadara';
+  if (!CHAR_BY_ID[practice.bot] || practice.bot === practice.me) practice.bot = CHARACTERS.find((c) => c.id !== practice.me).id;
 
   function show(id) {
     for (const s of SCREENS) $(s).classList.toggle('hidden', s !== id);

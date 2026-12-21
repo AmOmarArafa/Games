@@ -1399,7 +1399,7 @@ export class Game {
       const y = a.y;
       if (!this.aim) {
         ctx.font = `700 ${fs}px "Marhey", sans-serif`;
-        ctx.direction = 'ltr';
+        ctx.direction = 'rtl';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'bottom';
         ctx.lineWidth = Math.max(3, this.px(3));

@@ -3,29 +3,29 @@
 
 export const CHARACTERS = [
   {
-    // مبني على صورة Omar: جاكيت منفوخ بياقة عالية، جينز غامق، كوتشي أبيض، نضارة فوق الراس، ضحكة كبيرة
-    outfitColor: '#f1f1f1', id: 'omar', name: 'Omar', body: 'm', build: 1, outfit: 'puffer', idle: 'pockets',
+    // الشكل: جاكيت منفوخ بياقة عالية، جينز غامق، كوتشي أبيض، نضارة فوق الراس، ضحكة كبيرة
+    outfitColor: '#f1f1f1', id: 'nadara', name: 'أبو نضارة', body: 'm', build: 1, outfit: 'puffer', idle: 'pockets',
     skin: '#e6b48e', eyes: '#4a2c17', hair: { style: 'fade', color: '#2a1d16' },
     inner: '#1c1c1c', pants: '#3b3f47', shoes: '#f4f4f4',
     extras: { sneakers: true, sunglassesTop: '#4a4a4a', grin: true, highCollar: true, watch: true },
   },
   {
-    // مبني على صورة Aly: أصلع، دقن قصيرة كاملة، حواجب تقيلة، بدلة وقميص أبيض وكرافتة لبني
-    outfitColor: '#24345a', id: 'aly', name: 'Aly', body: 'm', build: 1.05, outfit: 'suit',
+    // الشكل: أصلع، دقن قصيرة كاملة، حواجب تقيلة، بدلة وقميص أبيض وكرافتة لبني
+    outfitColor: '#24345a', id: 'beh', name: 'البيه', body: 'm', build: 1.05, outfit: 'suit',
     skin: '#e8b28a', eyes: '#3a2414', hair: { style: 'shaved', color: '#2a1c14' },
     pants: '#232a3d', shoes: '#1a1a1a',
     extras: { beard: '#2a1c14', boldBrows: true, blush: true, softSmile: true, lips: '#b5655a', tie: '#5aa9e6' },
   },
   {
-    // مبني على صورة Youssef: شعر قصير وجوانب خفيفة، تيشيرت واسع، شورت إسود، شبشب إسود، ماسك موبايل
-    outfitColor: '#f3f1ec', id: 'youssef', name: 'Youssef', body: 'm', build: 1.1, idle: 'phone',
+    // الشكل: شعر قصير وجوانب خفيفة، تيشيرت واسع، شورت إسود، شبشب إسود، ماسك موبايل
+    outfitColor: '#f3f1ec', id: 'shibshib', name: 'أبو شبشب', body: 'm', build: 1.1, idle: 'phone',
     skin: '#e9b58f', eyes: '#3a2414', hair: { style: 'crop', color: '#1c1410' },
     pants: '#1d1d22', shorts: true, shoes: '#2a2a2e',
     extras: { slides: true, blush: true, print: 'text', shortsMark: '#2f5fd0' },
   },
   {
-    // مبني على صورة Mohamed (حمو): شعر كيرلي فوق وجوانب خفيفة، دقن خفيفة، تيشيرت، جينز مقطّع، سلسلة وساعة
-    outfitColor: '#1f1f23', id: 'hamo', name: 'Hamo', body: 'm', build: 1,
+    // الشكل: شعر كيرلي فوق وجوانب خفيفة، دقن خفيفة، تيشيرت، جينز مقطّع، سلسلة وساعة
+    outfitColor: '#1f1f23', id: 'kirli', name: 'كيرلي', body: 'm', build: 1,
     skin: '#d6a074', eyes: '#3a2414', hair: { style: 'curlyFade', color: '#1d1410' },
     pants: '#26262b', shoes: '#1d1d1d',
     extras: {
@@ -34,15 +34,15 @@ export const CHARACTERS = [
     },
   },
   {
-    // مبني على صورة Sarah: شعر بني مموّج لحد الكتف، تيشيرت بطبعة فيونكة، خدود وردي، ابتسامة هادية
-    outfitColor: '#8e44ad', id: 'sarah', name: 'Sarah', body: 'f', build: 1, outfit: 'tshirt', idle: 'folded', headTilt: 0.1,
+    // الشكل: شعر بني مموّج لحد الكتف، تيشيرت بطبعة فيونكة، خدود وردي، ابتسامة هادية
+    outfitColor: '#8e44ad', id: 'fyonka', name: 'فيونكة', body: 'f', build: 1, outfit: 'tshirt', idle: 'folded', headTilt: 0.1,
     skin: '#efc29f', eyes: '#3d2416', hair: { style: 'wavyBob', color: '#3b2418' },
     pants: '#5b7fa6', shoes: '#efefef',
     extras: { blush: true, lashes: true, softSmile: true, lips: '#c0605f', print: 'bow' },
   },
   {
-    // مبني على صورة Dina: طرحة سودا، نضارة فوق الراس، جاكيت منفوخ، بلوزة نبيتي، جينز فاتح، شنطة، بوز وعلامة سلام
-    outfitColor: '#26262c', id: 'dina', name: 'Dina', body: 'f', build: 1.12, outfit: 'puffer', idle: 'peace',
+    // الشكل: طرحة سودا، نضارة فوق الراس، جاكيت منفوخ، بلوزة نبيتي، جينز فاتح، شنطة، بوز وعلامة سلام
+    outfitColor: '#26262c', id: 'shanta', name: 'أم شنطة', body: 'f', build: 1.12, outfit: 'puffer', idle: 'peace',
     skin: '#e8b592', eyes: '#3d2416', hair: { style: 'hijab', color: '#1c1a1f' },
     inner: '#7a1f2e', pants: '#8fb6db', shoes: '#e9dcc3',
     extras: {
@@ -51,15 +51,15 @@ export const CHARACTERS = [
     },
   },
   {
-    // مبني على صورة Alaa: شعر إسود ناعم مفروق من النص، سكارف كريمي، بلوفر تريكو، ابتسامة هادية
-    outfitColor: '#3a3a40', id: 'alaa', name: 'Alaa', body: 'f', build: 1, outfit: 'sweater', idle: 'shy', headTilt: 0.12,
+    // الشكل: شعر إسود ناعم مفروق من النص، سكارف كريمي، بلوفر تريكو، ابتسامة هادية
+    outfitColor: '#3a3a40', id: 'shal', name: 'أم شال', body: 'f', build: 1, outfit: 'sweater', idle: 'shy', headTilt: 0.12,
     skin: '#f1c8a4', eyes: '#3d2416', hair: { style: 'longStraight', color: '#16131a' },
     skirt: '#3b3a44', shoes: '#2b2b2b',
     extras: { scarf: '#e8dfcf', blush: true, lashes: true, softSmile: true, lips: '#c0605f' },
   },
   {
-    // مبني على صورة Judy: ديل حصان واطي، نضارة شفافة كبيرة، ضحكة بالسنان، جاكيت منفوخ مفتوح وسويتشيرت رمادي
-    outfitColor: '#26262c', id: 'judy', name: 'Judy', body: 'f', build: 0.98, outfit: 'puffer', idle: 'folded', headTilt: 0.1,
+    // الشكل: ديل حصان واطي، نضارة شفافة كبيرة، ضحكة بالسنان، جاكيت منفوخ مفتوح وسويتشيرت رمادي
+    outfitColor: '#26262c', id: 'dahoka', name: 'الضحوكة', body: 'f', build: 0.98, outfit: 'puffer', idle: 'folded', headTilt: 0.1,
     skin: '#f0c6a2', eyes: '#3d2416', hair: { style: 'lowPonytail', color: '#2a1d18' },
     inner: '#9b9b9b', pants: '#3a3f4b', shoes: '#ececec',
     extras: { clearGlasses: '#e9c3b6', grin: true, blush: true, lashes: true, openJacket: true, hood: true, sneakers: true },

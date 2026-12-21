@@ -12,7 +12,8 @@ export function createOnline(game, ui) {
   let myId = sessionStorage.getItem('rb_id');
   if (!myId) { myId = 'p' + Math.random().toString(36).slice(2, 9); sessionStorage.setItem('rb_id', myId); }
   let net = null, code = null, isHost = false, members = [], inGame = false, joinedAt = 0, hostSeen = false;
-  let myChar = localStorage.getItem('rb_char') || CHARACTERS[Math.floor(Math.random() * CHARACTERS.length)].id;
+  let myChar = localStorage.getItem('rb_char');
+  if (!CHAR_BY_ID[myChar]) myChar = CHARACTERS[Math.floor(Math.random() * CHARACTERS.length)].id;
 
   const savedName = () => localStorage.getItem('rb_name') || '';
   const msg = (t) => { $('onMsg').textContent = t || ''; };

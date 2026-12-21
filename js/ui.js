@@ -34,14 +34,16 @@ const DEFAULT_SETUP = {
   players: 2,
   map: 'alex',
   teams: [
-    { color: 0, name: '', roster: ['omar', 'judy', 'youssef', 'aly'] },
-    { color: 0, name: '', roster: ['dina', 'alaa', 'hamo', 'sarah'] },
+    { color: 0, name: '', roster: ['nadara', 'dahoka', 'shibshib', 'beh'] },
+    { color: 0, name: '', roster: ['shanta', 'shal', 'kirli', 'fyonka'] },
   ],
 };
 
 function loadSetup() {
   try {
     const s = JSON.parse(localStorage.getItem(STORE));
+    // إعدادات قديمة فيها شخصيات مش موجودة: نرجع للأساسي
+    if (s && s.teams?.some((t) => (t.roster || []).some((id) => !CHAR_BY_ID[id]))) throw new Error('old');
     if (s && s.teams?.length === 2 && [2, 3, 4].includes(s.size)) {
       s.teams.forEach((t) => {
         t.roster = t.roster.filter((id) => CHAR_BY_ID[id]);
